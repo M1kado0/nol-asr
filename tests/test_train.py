@@ -5,7 +5,7 @@ import soundfile
 import torch
 
 from nol_asr.data import Clip, FeatureStore
-from nol_asr.train import batches, train
+from nol_asr.train import batches, padded, train
 
 
 def make_store(folder, n=12):
@@ -31,7 +31,9 @@ def test_every_clip_appears_once_per_epoch_within_the_limit():
     lengths = [int(n) for n in np.random.default_rng(0).integers(100, 2000, 300)]
     groups = batches(lengths, 19200, seed=1, epoch=2)
     assert sorted(i for g in groups for i in g) == list(range(300))
-    assert max(max(lengths[i] for i in g) * len(g) for g in groups) <= 19200
+    shapes = {(len(g), padded(max(lengths[i] for i in g))) for g in groups}
+    assert max(n * t for n, t in shapes) <= 19200
+    assert padded(200) == 200 and padded(201) == 400
 
 
 def test_resumed_run_equals_uninterrupted_run(tmp_path):

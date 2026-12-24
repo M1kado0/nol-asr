@@ -19,6 +19,12 @@ from .model import BLANK, Recognizer, collapse, encode
 from .scoring import cer
 
 FRAMES_PER_BATCH = 19200
+# The GPU spends time preparing for every new tensor shape, so batches use few lengths.
+LENGTH_STEP = 200
+
+
+def padded(frames):
+    return -(-frames // LENGTH_STEP) * LENGTH_STEP
 
 
 def batches(lengths, frames, seed, epoch):
@@ -27,10 +33,10 @@ def batches(lengths, frames, seed, epoch):
     order = np.argsort(np.asarray(lengths) * rng.uniform(0.9, 1.1, len(lengths)))
     groups, group, longest = [], [], 0
     for i in order:
-        longest = max(longest, lengths[i])
+        longest = max(longest, padded(lengths[i]))
         if group and longest * (len(group) + 1) > frames:
             groups.append(group)
-            group, longest = [], lengths[i]
+            group, longest = [], padded(lengths[i])
         group.append(int(i))
     groups.append(group)
     return [groups[i] for i in rng.permutation(len(groups))]
@@ -50,7 +56,7 @@ def mask_spectrogram(x, rng):
 
 
 def collate(rows):
-    features = torch.zeros(len(rows), max(len(x) for x, _ in rows), 80)
+    features = torch.zeros(len(rows), padded(max(len(x) for x, _ in rows)), 80)
     for i, (x, _) in enumerate(rows):
         features[i, : len(x)] = torch.from_numpy(x.astype(np.float32))
     targets = [encode(p) for _, p in rows]
@@ -83,7 +89,7 @@ def rate(step, steps, peak, warmup):
     return peak * 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(1, steps - warmup)))
 
 
-def train(run, train_stores, dev_stores, steps, seed, peak=1e-3, warmup=2000, check=2000, stop_at=None,
+def train(run, train_stores, dev_stores, steps, seed, peak=2e-4, warmup=2000, check=2000, stop_at=None,
           model_size=None, device=None):
     run = Path(run)
     run.mkdir(parents=True, exist_ok=True)
@@ -165,7 +171,7 @@ if __name__ == "__main__":
     a.add_argument("--dev", nargs="+", required=True)
     a.add_argument("--steps", type=int, required=True)
     a.add_argument("--seed", type=int, required=True)
-    a.add_argument("--peak", type=float, default=1e-3)
+    a.add_argument("--peak", type=float, default=2e-4)
     a.add_argument("--warmup", type=int, default=2000)
     a.add_argument("--check", type=int, default=2000)
     a.add_argument("--stop-at", type=int)
