@@ -4,7 +4,7 @@ from nol_asr.alphabet import LANGUAGES, SYMBOLS, UnsupportedText, to_phones
 
 CASES = {
     # The owner, a Kazakh speaker, chose the readings of у, и, щ and the loans on 2026-12-25.
-    "kk": {"қыз": "qɯz", "күн": "kyn", "су": "su", "оқу": "oqu", "келу": "kely", "уақыт": "waqɯt", "ауыл": "awɯl",
+    "kk": {"қыз": "qɯz", "күн": "kyn", "су": "su", "оқу": "oqu", "келу": "kelu", "келуі": "keluwi", "сүю": "syju", "уақыт": "waqɯt", "ауыл": "awɯl",
            "қуыс": "quwɯs", "қиын": "qɯjɯn", "киім": "kijim", "тіл": "til", "ұл": "ul", "ғылым": "ʁɯlɯm",
            "жаңа": "ʒaŋa", "қатты": "qatɯ", "аю": "aju", "цирк": "cijrk", "фильм": "fijlm", "этика": "etijka",
            "экономика": "ekonomɯjka", "университет": "ywnijversijtet", "компьютер": "kompjuter",

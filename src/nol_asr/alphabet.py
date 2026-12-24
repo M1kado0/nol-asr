@@ -73,10 +73,11 @@ def _cyrillic(table, glide_u="", split_iu=False, uvular=False, iotated_e=False, 
             if c in glide_u and (after_vowel or (not before and after and after in _CYR_VOWELS)):
                 out.append("w")
             elif split_iu and c == "у":
-                u = "y" if _front(word, i) else "u"
-                # One sound after a consonant (су, оқу), with a glide before a vowel (қуыс).
-                single = before and not (after and after in _CYR_VOWELS)
-                out.append(u if single else u + "w")
+                # One sound after a consonant (су, келу), with a glide before a vowel (қуыс).
+                if before:
+                    out.append("uw" if after and after in _CYR_VOWELS else "u")
+                else:
+                    out.append("yw" if _front(word, i) else "uw")
             elif split_iu and c == "и":
                 out.append("ij" if _front(word, i) or not re.search("[аоұыё]", word) else "ɯj")
             elif c == "у":
@@ -86,8 +87,8 @@ def _cyrillic(table, glide_u="", split_iu=False, uvular=False, iotated_e=False, 
             elif c == "е" and iotated_e:
                 out.append("je" if starts_syllable else "e")
             elif c == "ю":
-                u = "y" if _front(word, i) else "u"
-                out.append("j" + u)
+                # Kazakh ю follows у, which is never fronted: келу, сүю.
+                out.append("jy" if _front(word, i) and not split_iu else "ju")
             elif c == "я":
                 out.append("jæ" if front_ya and _front(word, i) else "ja")
             elif uvular and c in "кг":
