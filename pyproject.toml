@@ -2,6 +2,8 @@
 name = "nol-asr"
 version = "0.0.0"
 description = "Zero-shot Kazakh speech recognition from other languages"
+license = "MIT"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["huggingface-hub", "numpy", "pyarrow", "soundfile", "torch", "torchaudio"]
 
