@@ -38,7 +38,7 @@ def problems():
         need(all(to_phones(i["text"], i["lang"]) == i["phones"] for i in s.items), f"{name}: labels are out of date")
         need(all(set(i["phones"]) <= SYMBOLS | {" "} for i in s.items), f"{name}: unknown symbols")
         need(all(len(i["phones"]) < i["frames"] / 4 for i in s.items), f"{name}: text too long for CTC")
-        flat = [n for n in range(len(s)) if not np.isfinite(s[n][0]).all() or s[n][0].std() < 0.5]
+        flat = [n for n in range(len(s)) if not 0.5 < s[n][0].astype(np.float32).std() < 2]
         need(not flat, f"{name}: {len(flat)} silent or broken utterances")
         clips = [c for i in s.items for c in i["clips"]]
         need(len(clips) == len(set(clips)), f"{name}: repeated clips")

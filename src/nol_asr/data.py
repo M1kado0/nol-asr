@@ -192,7 +192,7 @@ class Karakalpak:
             table = pq.ParquetFile(f)
             for g in range(table.num_row_groups):
                 for row, r in enumerate(table.read_row_group(g).to_pylist()):
-                    id = f"kaa_{r['id']}"
+                    id = f"{Path(f).name}:{r['id']}"  # ids restart in every split
                     seconds = soundfile.info(io.BytesIO(r["audio"]["bytes"])).duration
                     c = _clip(self.rejected, id, None, r["text"], seconds, "kaa")
                     if c:
