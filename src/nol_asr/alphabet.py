@@ -85,7 +85,8 @@ def _cyrillic(table, glide_u="", split_iu=False, uvular=False, iotated_e=False, 
             elif c == "ү":
                 out.append("y")
             elif c == "е" and iotated_e:
-                out.append("je" if starts_syllable else "e")
+                # ел is jel, but after a glide there is no second one: әуе.
+                out.append("je" if starts_syllable and not "".join(out).endswith("w") else "e")
             elif c == "ю":
                 # Kazakh ю follows у, which is never fronted: келу, сүю.
                 out.append("jy" if _front(word, i) and not split_iu else "ju")
@@ -270,7 +271,7 @@ def _tamil(word):
 
 
 LANGUAGES = {
-    "kk": _cyrillic(_KK, glide_u="у", split_iu=True),
+    "kk": _cyrillic(_KK, glide_u="у", split_iu=True, iotated_e=True),
     "kaa": _karakalpak,
     "ky": _cyrillic(_KY, uvular=True, iotated_e=True),
     "tt": _cyrillic(_TT, glide_u="уү", uvular=True, iotated_e=True, front_ya=True),
