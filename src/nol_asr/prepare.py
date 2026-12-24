@@ -52,12 +52,13 @@ def common_voice(lang):
     if not found:
         raise SystemExit(f"no Common Voice archive for {lang} in data/raw")
     corpus = CommonVoice(found[0], lang)
-    held = corpus.clips("dev") + corpus.clips("test")
     if lang == "ky":
         parts = {"ky_cv_test": [[c] for c in corpus.clips("test")]}
     else:
-        speakers, texts = {c.speaker for c in held}, {c.text for c in held}
         dev = select_clips(corpus.clips("dev"), DEV_HOURS, SPEAKER_HOURS / 5, 0)
+        # The official dev and test splits hold most speakers, and we do not use the rest of
+        # them. Excluding only our own dev speakers keeps training at 20 h and ~1,000 voices.
+        speakers, texts = {c.speaker for c in dev}, {c.text for c in dev}
         pool = [c for c in corpus.clips("validated") if c.speaker not in speakers]
         chosen = select_clips(pool, HOURS, SPEAKER_HOURS, 0, banned=texts)
         parts = {f"{lang}_dev": join_clips(dev, JOINED_SECONDS, 0), f"{lang}_train": join_clips(chosen, JOINED_SECONDS, 0)}
