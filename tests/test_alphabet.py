@@ -3,9 +3,13 @@ import pytest
 from nol_asr.alphabet import LANGUAGES, SYMBOLS, UnsupportedText, to_phones
 
 CASES = {
-    "kk": {"қыз": "qɯz", "күн": "kyn", "су": "suw", "уақыт": "waqɯt", "ауыл": "awɯl", "оқу": "oquw",
-           "қиын": "qɯjɯn", "тіл": "til", "ұл": "ul", "ғылым": "ʁɯlɯm", "жаңа": "ʒaŋa", "көру": "køryw", "қатты": "qatɯ"},
-    "kaa": {"qız": "qɯz", "kún": "kyn", "suw": "suw", "waqıt": "waqɯt", "awıl": "awɯl", "jańa": "ʒaŋa",
+    # The owner, a Kazakh speaker, chose the readings of у, и, щ and the loans on 2026-12-25.
+    "kk": {"қыз": "qɯz", "күн": "kyn", "су": "su", "оқу": "oqu", "келу": "kely", "уақыт": "waqɯt", "ауыл": "awɯl",
+           "қуыс": "quwɯs", "қиын": "qɯjɯn", "киім": "kijim", "тіл": "til", "ұл": "ul", "ғылым": "ʁɯlɯm",
+           "жаңа": "ʒaŋa", "қатты": "qatɯ", "аю": "aju", "цирк": "cijrk", "фильм": "fijlm", "этика": "etijka",
+           "экономика": "ekonomɯjka", "университет": "ywnijversijtet", "компьютер": "kompjuter",
+           "ащы": "aʃʃɯ", "тұщы": "tuʃʃɯ"},
+    "kaa": {"qız": "qɯz", "kún": "kyn", "suw": "su", "quwıs": "quwɯs", "oqıw": "oqɯw", "waqıt": "waqɯt", "awıl": "awɯl", "jańa": "ʒaŋa",
             "ushın": "uʃɯn", "ǵárezsiz": "ʁærezsiz", "til": "til"},
     "ky": {"кыз": "qɯz", "күн": "kyn", "китеп": "kitep", "тоо": "to", "жок": "ǰoq", "агай": "aʁaj",
            "ел": "jel", "келди": "keldi", "өлкө": "ølkø"},

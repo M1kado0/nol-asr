@@ -2,7 +2,7 @@
 
 Every language's spelling maps into the same symbols, for training targets and
 for scoring. Doubled sounds and vowel length are collapsed, because the source
-spellings mark them inconsistently. Text the rules cannot read (digits, foreign
+spellings mark them inconsistently. Kazakh щ is the one exception. Text the rules cannot read (digits, foreign
 letters) raises UnsupportedText, so the clip is dropped instead of mislabelled.
 """
 
@@ -44,7 +44,8 @@ _CYR = _table(
     "а=a б=b в=v г=ɡ д=d ё=jo ж=ʒ з=z и=i й=j к=k л=l м=m н=n о=o п=p р=r с=s т=t "
     "ф=f х=χ ц=c ч=č ш=ʃ щ=ʃ ъ= ь= ы=ɯ э=e ң=ŋ ө=ø"
 )
-_KK = _CYR | _table("е=e і=i ә=æ ғ=ʁ қ=q ұ=u ү=y һ=h")
+_LONG_SH = "Ш"  # Kazakh щ: the only doubled sound that is kept.
+_KK = _CYR | _table("щ=Ш е=e і=i ә=æ ғ=ʁ қ=q ұ=u ү=y һ=h")
 _KY = _CYR | _table("ж=ǰ у=u ү=y")
 _TT = _CYR | _table("в=w ә=æ җ=ǰ һ=h")
 _BA = _CYR | _table("в=w ә=æ ғ=ʁ ҡ=q ҙ=ð ҫ=θ һ=h")
@@ -72,7 +73,10 @@ def _cyrillic(table, glide_u="", split_iu=False, uvular=False, iotated_e=False, 
             if c in glide_u and (after_vowel or (not before and after and after in _CYR_VOWELS)):
                 out.append("w")
             elif split_iu and c == "у":
-                out.append("yw" if _front(word, i) else "uw")
+                u = "y" if _front(word, i) else "u"
+                # One sound after a consonant (су, оқу), with a glide before a vowel (қуыс).
+                single = before and not (after and after in _CYR_VOWELS)
+                out.append(u if single else u + "w")
             elif split_iu and c == "и":
                 out.append("ij" if _front(word, i) or not re.search("[аоұыё]", word) else "ɯj")
             elif c == "у":
@@ -83,7 +87,7 @@ def _cyrillic(table, glide_u="", split_iu=False, uvular=False, iotated_e=False, 
                 out.append("je" if starts_syllable else "e")
             elif c == "ю":
                 u = "y" if _front(word, i) else "u"
-                out.append("j" + u + ("w" if split_iu else ""))
+                out.append("j" + u)
             elif c == "я":
                 out.append("jæ" if front_ya and _front(word, i) else "ja")
             elif uvular and c in "кг":
@@ -120,6 +124,12 @@ _UG = _table(
     "ئ= ا=a ە=æ ې=e ى=i و=o ۇ=u ۆ=ø ۈ=y ب=b پ=p ت=t ج=ǰ چ=č خ=χ د=d ر=r ز=z ژ=ʒ س=s ش=ʃ "
     "غ=ʁ ف=f ق=q ك=k گ=ɡ ڭ=ŋ ل=l م=m ن=n ھ=h ۋ=w ي=j"
 )
+
+
+def _karakalpak(word):
+    # Final uw is the same sound as Kazakh and Tatar у: suw, су.
+    word = re.sub("(?<=[uú])w(?![aáeıioóuú])", "", word)
+    return _greedy(word, _KAA)
 
 
 def _latin(table):
@@ -260,7 +270,7 @@ def _tamil(word):
 
 LANGUAGES = {
     "kk": _cyrillic(_KK, glide_u="у", split_iu=True),
-    "kaa": _latin(_KAA),
+    "kaa": _karakalpak,
     "ky": _cyrillic(_KY, uvular=True, iotated_e=True),
     "tt": _cyrillic(_TT, glide_u="уү", uvular=True, iotated_e=True, front_ya=True),
     "ba": _cyrillic(_BA, glide_u="уү", iotated_e=True, front_ya=True),
@@ -296,7 +306,7 @@ def to_phones(text, lang):
         else:
             raise UnsupportedText(f"{c!r} in {text!r}")
     words = [LANGUAGES[lang](w) for w in "".join(chars).split() if w.strip("'")]
-    phones = " ".join(re.sub(r"(.)\1+", r"\1", w) for w in words if w)
+    phones = " ".join(re.sub(r"(.)\1+", r"\1", w) for w in words if w).replace(_LONG_SH, "ʃʃ")
     if not phones:
         raise UnsupportedText(f"nothing to read in {text!r}")
     return phones
