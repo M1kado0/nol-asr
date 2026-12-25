@@ -2,7 +2,8 @@
 
     python -m nol_asr.pilot start    # picks a start that does not get stuck, writes start.json
     python -m nol_asr.pilot tune     # picks the learning rate on donor dev data, writes pilot.json
-    python -m nol_asr.pilot train    # resumes after an interruption
+    python -m nol_asr.pilot check    # brings all six to step 3,000 and stops if any is stuck
+    python -m nol_asr.pilot train    # finishes all six, resumes after an interruption
     python -m nol_asr.pilot score    # refuses to run until all six are finished
 """
 
@@ -17,7 +18,7 @@ from .check_data import ARMS, STORES, TESTS, problems
 from .data import FeatureStore
 from .model import Recognizer
 from .scoring import cer, coarse, mismatched_cer, paired_gap
-from .train import train, transcribe
+from .train import Stuck, train, transcribe
 
 RUNS, SEEDS = Path("runs/pilot"), (1, 2, 3)
 SETTINGS = Path("pilot.json")
@@ -28,6 +29,9 @@ PEAKS, TUNE_STEPS, TUNE_SEED = (2e-4, 4e-4), 8000, 100
 # With augmentation from step 0 the Turkic arm got stuck at 73% CER while the control arm learned.
 STARTS = {"clean": dict(clean=2000), "middle": dict(middle=0.3), "both": dict(clean=2000, middle=0.3)}
 START_STEPS, START_FILE = 3000, Path("start.json")
+# After tuning, Turkic seed 1 got stuck at 98% CER. Since then all six start with smaller blocks (see model.py)
+# and must pass a check at step 3,000. The learning rate was not tuned again.
+MODEL, CHECK_STEPS = dict(branch=0.1), 3000
 
 
 def start():
@@ -36,8 +40,11 @@ def start():
     for name, options in STARTS.items():
         folder = Path("runs/start") / name
         if not (folder / "done").exists():
-            train(folder, [STORES / f"{x}_train" for x in langs], [STORES / f"{x}_dev" for x in langs], STEPS,
-                  TUNE_SEED, PEAKS[0], WARMUP, 1000, stop_at=START_STEPS, **options)
+            try:
+                train(folder, [STORES / f"{x}_train" for x in langs], [STORES / f"{x}_dev" for x in langs], STEPS,
+                      TUNE_SEED, PEAKS[0], WARMUP, 1000, stop_at=START_STEPS, **options)
+            except Stuck:
+                pass  # It stays in the comparison with its score.
             (folder / "done").touch()
         means[name] = float(np.mean(list(last_dev(folder).values())))
     print(means, flush=True)
@@ -64,10 +71,11 @@ def tune():
         means[peak] = float(np.mean(scores))
     print(means, flush=True)
     best = min(means, key=means.get)
-    SETTINGS.write_text(json.dumps(dict(steps=STEPS, peak=best, warmup=WARMUP, check=CHECK, **options), indent=1) + "\n")
+    SETTINGS.write_text(json.dumps(dict(steps=STEPS, peak=best, warmup=WARMUP, check=CHECK, **options,
+                                        model_size=MODEL), indent=1) + "\n")
 
 
-def run_all():
+def run_all(stop_at=None):
     if found := problems():
         raise SystemExit("\n".join(found))
     settings = json.loads(SETTINGS.read_text())
@@ -77,8 +85,10 @@ def run_all():
             if (folder / "done").exists():
                 continue
             print(f"training {folder.name}", flush=True)
-            train(folder, [STORES / f"{x}_train" for x in langs], [STORES / f"{x}_dev" for x in langs], seed=seed, **settings)
-            (folder / "done").touch()
+            train(folder, [STORES / f"{x}_train" for x in langs], [STORES / f"{x}_dev" for x in langs], seed=seed,
+                  stop_at=stop_at, **settings)
+            if stop_at is None:
+                (folder / "done").touch()
 
 
 def last_dev(folder):
@@ -119,4 +129,4 @@ def score():
 
 
 if __name__ == "__main__":
-    {"start": start, "tune": tune, "train": run_all, "score": score}[sys.argv[1]]()
+    {"start": start, "tune": tune, "check": lambda: run_all(CHECK_STEPS), "train": run_all, "score": score}[sys.argv[1]]()

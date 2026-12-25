@@ -1,0 +1,10 @@
+{
+ "steps": 64000,
+ "peak": 0.0004,
+ "warmup": 4000,
+ "check": 2000,
+ "clean": 2000,
+ "model_size": {
+  "branch": 0.1
+ }
+}

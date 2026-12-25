@@ -1,11 +1,13 @@
 import io
+import json
 
 import numpy as np
+import pytest
 import soundfile
 import torch
 
 from nol_asr.data import Clip, FeatureStore
-from nol_asr.train import batches, padded, train
+from nol_asr.train import Stuck, batches, padded, train
 
 
 def make_store(folder, n=12):
@@ -45,3 +47,15 @@ def test_resumed_run_equals_uninterrupted_run(tmp_path):
     parts = train(tmp_path / "b", [s], [s], **options)
     for p, q in zip(whole.parameters(), parts.parameters()):
         assert torch.equal(p, q)
+
+
+def test_stuck_run_stops_and_is_not_continued(tmp_path, monkeypatch):
+    monkeypatch.setattr("nol_asr.train.STUCK_STEP", 2)
+    monkeypatch.setattr("nol_asr.train.STUCK_CER", -1)
+    s = make_store(tmp_path / "s")
+    for _ in range(2):
+        with pytest.raises(Stuck) as stop:
+            train(tmp_path / "a", [s], [s], steps=6, seed=3, warmup=2, check=2,
+                  model_size=dict(dim=32, layers=1, heads=2), device="cpu")
+        assert stop.value.code == 3
+    assert [json.loads(line)["step"] for line in open(tmp_path / "a" / "log.jsonl")] == [2]

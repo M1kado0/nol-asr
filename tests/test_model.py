@@ -33,3 +33,15 @@ def test_garbage_in_the_padding_is_invisible():
         b, _ = model(dirty, torch.tensor([200]))
     # Only the last frame touches the padding, through the subsampling kernel.
     assert torch.allclose(a[0, : n[0] - 1], b[0, : n[0] - 1], atol=1e-4)
+
+
+def test_small_branches_let_the_audio_through_at_the_start():
+    share = {}
+    for branch in (1.0, 0.1):
+        torch.manual_seed(0)
+        model, seen = Recognizer(branch=branch).eval(), []
+        model.blocks[-1].register_forward_hook(lambda block, x, y: seen.append(y[0]))
+        with torch.no_grad():
+            model(torch.randn(1, 400, 80), torch.tensor([400]))
+        share[branch] = (seen[0].var(0).mean() / seen[0].pow(2).mean()).item()
+    assert share[0.1] > 5 * share[1.0], share

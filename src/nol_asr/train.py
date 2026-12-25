@@ -21,8 +21,16 @@ from .scoring import cer
 FRAMES_PER_BATCH = 19200
 # The GPU spends time preparing for every new tensor shape, so batches use few lengths.
 LENGTH_STEP = 200
-# A stuck model repeats a few frequent letters at 70-75% CER. Stop instead of reporting it.
-STUCK_STEP, STUCK_CER = 8000, 65
+# A stuck model repeats a few frequent letters (70-75% CER) or writes almost nothing (98%).
+STUCK_STEP, STUCK_CER = 3000, 65
+
+
+class Stuck(SystemExit):
+    """Ends the process with code 3, which tells the launcher not to retry."""
+
+    def __init__(self, message):
+        print(message, flush=True)
+        super().__init__(3)
 
 
 def padded(frames):
@@ -103,6 +111,8 @@ def train(run, train_stores, dev_stores, steps, seed, peak=2e-4, warmup=2000, ch
     if saved.exists() and json.loads(saved.read_text()) != settings:
         raise SystemExit(f"{run} was started with other settings")
     saved.write_text(json.dumps(settings, indent=1))
+    if (run / "stuck").exists():
+        raise Stuck((run / "stuck").read_text())
 
     stores = [FeatureStore(s) for s in train_stores]
     rows = [(s, i) for s in stores for i in range(len(s))]
@@ -160,12 +170,13 @@ def train(run, train_stores, dev_stores, steps, seed, peak=2e-4, warmup=2000, ch
                          step=step, epoch=epoch, position=position)
             torch.save(state, checkpoint.with_suffix(".tmp"))
             os.replace(checkpoint.with_suffix(".tmp"), checkpoint)
-            scores = {name: round(cer([i["phones"] for i in d.items], transcribe(model, d, device)), 2)
+            scores = {name: round(float(cer([i["phones"] for i in d.items], transcribe(model, d, device))), 2)
                       for name, d in dev.items()}
             log.write(json.dumps(dict(step=step, dev_cer=scores)) + "\n")
             started = time.time()
             if step >= STUCK_STEP and np.mean(list(scores.values())) > STUCK_CER:
-                raise SystemExit(f"{run} is stuck at step {step}: {scores}")
+                (run / "stuck").write_text(f"{run} is stuck at step {step}: {scores}")
+                raise Stuck((run / "stuck").read_text())
     log.close()
     return model
 

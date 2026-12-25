@@ -60,7 +60,12 @@ class Block(nn.Module):
 
 
 class Recognizer(nn.Module):
-    def __init__(self, dim=256, layers=16, heads=4, dropout=0.1):
+    def __init__(self, dim=256, layers=16, heads=4, dropout=0.1, branch=1.0):
+        """`branch` scales what every block adds to its input when training starts.
+
+        At 1.0 only 2-4% of the last block's signal follows the audio, the suspected cause of stuck runs.
+        At 0.1 it is about 42%.
+        """
         super().__init__()
         c = dim // 4
         self.subsample = nn.Sequential(
@@ -69,6 +74,11 @@ class Recognizer(nn.Module):
         self.project = nn.Linear(c * 20, dim)
         self.blocks = nn.ModuleList(Block(dim, heads, dropout) for _ in range(layers))
         self.output = nn.Linear(dim, len(SYMBOL_LIST) + 1)
+        with torch.no_grad():
+            for b in self.blocks:
+                for layer in (b.first[4], b.mix, b.narrow, b.last[4]):
+                    layer.weight.mul_(branch)
+                    layer.bias.mul_(branch)
 
     def forward(self, features, lengths, middle=False):
         """Log-probabilities and lengths. `middle` adds the same prediction from the middle block."""
