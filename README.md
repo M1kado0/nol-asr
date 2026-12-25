@@ -6,7 +6,7 @@ Can a speech recognizer learn Kazakh without hearing any? This project trains mo
 
 ## Pilot
 
-The pilot checks that the effect can be measured before any Kazakh is used. **It tests Kyrgyz, not Kazakh.**
+The pilot compares two specific training mixtures on **Kyrgyz** before the Kazakh evaluation. It cannot isolate language relatedness as the cause of a difference.
 
 | | Turkic mixture | Control mixture |
 | --- | --- | --- |
@@ -17,8 +17,10 @@ The pilot checks that the effect can be measured before any Kazakh is used. **It
 - **Output:** a shared phonetic alphabet. Hand-written rules convert each spelling, so all languages use the same symbols.
 - **Tests:** FLEURS Kyrgyz (750 clips) and the Common Voice Kyrgyz test split (1,602 clips).
 - **Metric:** character error rate (CER) in the shared alphabet. The interval resamples sentences, and seed spread is shown separately.
-- **Controls:** equal hours, a limit of 0.5 h per known speaker, each training sentence used once. The Karakalpak corpus has no speaker labels.
-- **Order:** settings are chosen on the training languages only. Kyrgyz is scored once, after all six models finish.
+- **Controls:** about 60 h per mixture, with a cap of 0.5 h per known speaker per language. The Karakalpak corpus has no speaker labels. The Turkic schedule presents 11.9% more label characters.
+- **Order:** settings are chosen on the training languages only. The original training checks read Kyrgyz features and labels for integrity checks. Kyrgyz scoring waits for all six final checkpoints.
+
+Turkic seed 1 stalled at about 98% donor dev CER. We restarted the pilot with smaller initial residual projections. [Pilot scoring rules](PILOT.md) document the change and the cross-language account overlap. The primary decision uses FLEURS and two mismatch controls. Common Voice is reported separately.
 
 ## Next
 
@@ -38,10 +40,13 @@ Download Common Voice Scripted Speech 28.0 for Kyrgyz, Turkish, Uzbek, Hungarian
 ```sh
 export PYTHONPATH=src
 .venv/bin/python -m nol_asr.prepare kaa ky_fleurs ky uz tr ka hu cy
-.venv/bin/python -m nol_asr.check_data
+.venv/bin/python -m nol_asr.check_data --include-tests  # separate integrity check
+.venv/bin/python -m nol_asr.pilot freeze                # once per reproduction
 sh scripts/run_pilot.sh                  # resumes if interrupted
 .venv/bin/python -m nol_asr.pilot score
 ```
+
+The frozen pilot uses the tracked `start.json` and `pilot.json`. Keep both files. Scoring verifies donor digests and run settings. It writes `runs/pilot/result.json` and per-model predictions locally.
 
 ## Data
 

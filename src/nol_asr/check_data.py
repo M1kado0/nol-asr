@@ -1,6 +1,7 @@
 """Gate before the pilot: fails if stores leak, are uneven or hold broken audio.
 
-    python -m nol_asr.check_data
+    python -m nol_asr.check_data                  # donors only
+    python -m nol_asr.check_data --include-tests  # separate integrity check
 """
 
 import json
@@ -22,15 +23,16 @@ def hours(store):
     return sum(i["frames"] for i in store.items) / 360000
 
 
-def problems():
+def problems(include_tests=False):
     found, stores = [], {}
+    targets = TESTS if include_tests else []
 
     def need(ok, message):
         if not ok:
             found.append(message)
 
     langs = [lang for arm in ARMS.values() for lang in arm]
-    for name in [f"{lang}_{part}" for lang in langs for part in ("train", "dev")] + TESTS:
+    for name in [f"{lang}_{part}" for lang in langs for part in ("train", "dev")] + targets:
         if not (STORES / name / "index.json").exists():
             found.append(f"{name}: missing")
             continue
@@ -52,7 +54,10 @@ def problems():
         need(not {i["text"] for i in train} & {i["text"] for i in dev}, f"{lang}: shared texts")
         need(not {i["speaker"] for i in train} & {i["speaker"] for i in dev} - {None}, f"{lang}: shared speakers")
 
-    tests = {i["phones"] for t in TESTS if t in stores for i in stores[t].items}
+    if not include_tests:
+        return found
+
+    tests = {i["phones"] for t in targets if t in stores for i in stores[t].items}
     for name, s in stores.items():
         if name not in TESTS:
             need(not tests & {i["phones"] for i in s.items}, f"{name}: contains a Kyrgyz test sentence")
@@ -68,6 +73,6 @@ def problems():
 
 
 if __name__ == "__main__":
-    found = problems()
+    found = problems(include_tests='--include-tests' in sys.argv[1:])
     print("\n".join(found) or "data check passed")
     sys.exit(bool(found))

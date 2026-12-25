@@ -1,5 +1,6 @@
 """Run the six pilot trainings, then score Kyrgyz once.
 
+    python -m nol_asr.pilot freeze   # record local donor file digests and six run settings once
     python -m nol_asr.pilot start    # picks a start that does not get stuck, writes start.json
     python -m nol_asr.pilot tune     # picks the learning rate on donor dev data, writes pilot.json
     python -m nol_asr.pilot check    # brings all six to step 3,000 and stops if any is stuck
@@ -7,9 +8,11 @@
     python -m nol_asr.pilot score    # refuses to run until all six are finished
 """
 
+import hashlib
 import json
 import sys
 from pathlib import Path
+from statistics import fmean
 
 import numpy as np
 import torch
@@ -17,7 +20,8 @@ import torch
 from .check_data import ARMS, STORES, TESTS, problems
 from .data import FeatureStore
 from .model import Recognizer
-from .scoring import cer, coarse, mismatched_cer, paired_gap
+from .evaluation import decision, evaluate
+from .scoring import cer
 from .train import Stuck, train, transcribe
 
 RUNS, SEEDS = Path("runs/pilot"), (1, 2, 3)
@@ -96,37 +100,105 @@ def last_dev(folder):
     return [r["dev_cer"] for r in rows if "dev_cer" in r][-1]
 
 
-def score():
-    folders = {arm: [RUNS / f"{arm}_{s}" for s in SEEDS] for arm in ARMS}
-    waiting = [f.name for group in folders.values() for f in group if not (f / "done").exists()]
+def expected_settings(arm, seed):
+    def paths(split):
+        return [str(STORES / f'{lang}_{split}') for lang in ARMS[arm]]
+
+    return dict(train=paths('train'), dev=paths('dev'), steps=STEPS, seed=seed,
+                peak=0.0004, warmup=WARMUP, frames=19200, clean=2000, middle=0.0, model=MODEL)
+
+
+def manifest():
+    runs = {f'{a}_{s}': expected_settings(a, s) for a in ARMS for s in SEEDS}
+    paths = {Path(p) for r in runs.values() for p in r['train'] + r['dev']}
+    digests = {}
+    for folder in sorted(paths):
+        for name in ('index.json', 'features.f16'):
+            path = folder / name
+            with path.open('rb') as stream:
+                digests[str(path)] = hashlib.file_digest(stream, 'sha256').hexdigest()
+    return dict(runs=runs, sha256=digests)
+
+
+def freeze():
+    RUNS.mkdir(parents=True, exist_ok=True)
+    data = manifest()
+    with (RUNS / 'manifest.json').open('x') as stream:
+        json.dump(data, stream, indent=1)
+
+
+def final_model(folder, settings):
+    if not (folder / 'done').is_file() or (folder / 'stuck').exists():
+        raise ValueError(f'{folder}: incomplete run')
+    if json.loads((folder / 'settings.json').read_text()) != settings:
+        raise ValueError(f'{folder}: settings differ from frozen plan')
+    last = json.loads((folder / 'log.jsonl').read_text().splitlines()[-1])
+    dev = last.get('dev_cer', {})
+    valid = all(isinstance(v, (int, float)) and np.isfinite(v) and v >= 0 for v in dev.values())
+    if not valid or last.get('step') != STEPS or set(dev) != {Path(p).name for p in settings['dev']}:
+        raise ValueError(f'{folder}: missing final dev record')
+    state = torch.load(folder / 'checkpoint.pt', map_location='cpu', weights_only=True)
+    if state['step'] != STEPS:
+        raise ValueError(f'{folder}: wrong checkpoint step')
+    model = Recognizer(**settings['model'])
+    model.load_state_dict(state['model'])
+    return model
+
+
+def donor_scores(model, settings, device):
+    known = {i['speaker'] for p in settings['train'] for i in FeatureStore(p).items if i['speaker']}
+    scores, filtered, excluded = {}, {}, {}
+    for path in settings['dev']:
+        store = FeatureStore(path)
+        name = Path(path).name
+        hyp = transcribe(model, store, device)
+        refs = [i['phones'] for i in store.items]
+        keep = [j for j, item in enumerate(store.items) if item['speaker'] not in known]
+        scores[name] = float(cer(refs, hyp))
+        excluded[name] = len(refs) - len(keep)
+        filtered[name] = float(cer([refs[j] for j in keep], [hyp[j] for j in keep])) if keep else None
+    return scores, dict(cer=filtered, excluded_groups=excluded)
+
+
+def score(device='cuda'):
+    names = [f'{a}_{s}' for a in ARMS for s in SEEDS]
+    waiting = [n for n in names if not (RUNS / n / 'done').is_file()]
     if waiting:
         raise SystemExit(f"not finished: {', '.join(waiting)}")
-    result = {"dev_cer": {f.name: last_dev(f) for group in folders.values() for f in group}}
+    if (RUNS / 'result.json').exists():
+        raise SystemExit('pilot already scored')
+    frozen = json.loads((RUNS / 'manifest.json').read_text())
+    if frozen != manifest():
+        raise ValueError('donor files or run plan changed after freeze')
+    models = {n: final_model(RUNS / n, frozen['runs'][n]) for n in names}
+    result = dict(dev_cer={}, disjoint_dev={}, dev_mean={})
+    for name, model in models.items():
+        scores, filtered = donor_scores(model.to(device), frozen['runs'][name], device)
+        model.cpu()
+        result['dev_cer'][name] = scores
+        result['disjoint_dev'][name] = filtered
+        result['dev_mean'][name] = fmean(scores.values())
+
     for test in TESTS:
         store = FeatureStore(STORES / test)
-        refs, sentences = [i["phones"] for i in store.items], [i["text"] for i in store.items]
-        outputs = {arm: [] for arm in ARMS}
-        for arm, group in folders.items():
-            for f in group:
-                model = Recognizer().cuda()
-                model.load_state_dict(torch.load(f / "checkpoint.pt", map_location="cuda", weights_only=True)["model"])
-                outputs[arm].append(transcribe(model, store, "cuda"))
-                (f / f"{test}.json").write_text(json.dumps(outputs[arm][-1], ensure_ascii=False, indent=0))
-        report = {}
-        for name, view in (("full", lambda x: x), ("coarse", lambda x: [coarse(t) for t in x])):
-            runs = {arm: [view(o) for o in group] for arm, group in outputs.items()}
-            each = {arm: [cer(view(refs), o) for o in group] for arm, group in runs.items()}
-            report[name] = dict(
-                cer={arm: np.round(v, 2).tolist() for arm, v in each.items()},
-                mean={arm: round(float(np.mean(v)), 2) for arm, v in each.items()},
-                seed_sd={arm: round(float(np.std(v, ddof=1)), 2) for arm, v in each.items()},
-                mismatched={arm: round(float(np.mean([mismatched_cer(view(refs), o) for o in g])), 2) for arm, g in runs.items()},
-                control_minus_turkic=[round(float(x), 2) for x in paired_gap(view(refs), runs["turkic"], runs["control"], sentences)],
-            )
-        result[test] = report
-    (RUNS / "result.json").write_text(json.dumps(result, indent=1))
-    print(json.dumps(result, indent=1))
+        outputs = {a: [] for a in ARMS}
+        for arm in ARMS:
+            for seed in SEEDS:
+                name = f'{arm}_{seed}'
+                hyp = transcribe(models[name].to(device), store, device)
+                models[name].cpu()
+                outputs[arm].append(hyp)
+                (RUNS / name / f'{test}.json').write_text(json.dumps(hyp, ensure_ascii=False, indent=0))
+        result[test] = evaluate([i['phones'] for i in store.items], [i['text'] for i in store.items],
+                                [i['frames'] for i in store.items], outputs)
+    result['decision'] = decision(list(result['dev_mean'].values()), result['ky_fleurs_test']['full'])
+    text = json.dumps(result, indent=1, allow_nan=False)
+    pending = RUNS / 'result.json.tmp'
+    pending.write_text(text)
+    pending.replace(RUNS / 'result.json')
+    print(text)
 
 
 if __name__ == "__main__":
-    {"start": start, "tune": tune, "check": lambda: run_all(CHECK_STEPS), "train": run_all, "score": score}[sys.argv[1]]()
+    {"freeze": freeze, "start": start, "tune": tune, "check": lambda: run_all(CHECK_STEPS),
+     "train": run_all, "score": score}[sys.argv[1]]()

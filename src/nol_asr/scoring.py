@@ -1,5 +1,8 @@
 """Error rates and intervals. All text is in the shared alphabet."""
 
+from collections import Counter, defaultdict
+from functools import lru_cache
+
 import numpy as np
 
 _COARSE = str.maketrans("qʁɯæŋ", "kɡian")
@@ -10,6 +13,7 @@ def coarse(phones):
     return phones.translate(_COARSE)
 
 
+@lru_cache(maxsize=65536)
 def edit_distance(a, b):
     if not a or not b:
         return len(a) + len(b)
@@ -34,9 +38,58 @@ def cer(refs, hyps):
 
 
 def mismatched_cer(refs, hyps):
-    """Floor: every output is scored against another clip's reference."""
+    """Historical shift. A different clip can still have the same sentence."""
     shift = max(1, len(refs) // 2)
     return cer(refs, hyps[shift:] + hyps[:shift])
+
+
+def duration_control(frames, sentences):
+    """Return shared one-to-one assignments and duration diagnostics (PILOT.md)."""
+    keys = [' '.join(s.casefold().split()) for s in sentences]
+    if not len(frames) or len(keys) != len(frames) or min(frames) <= 0:
+        raise ValueError('expected one positive duration per sentence')
+    bins = []
+    for i in sorted(range(len(frames)), key=frames.__getitem__):
+        if not bins or len(bins[-1]) == 10 or frames[i] * 100 > frames[bins[-1][0]] * 105:
+            bins.append([])
+        bins[-1].append(i)
+
+    pos = 0
+    while pos < len(bins):
+        block = bins[pos]
+        largest = max(Counter(keys[i] for i in block).values())
+        if 2 * largest <= len(block):
+            pos += 1
+            continue
+        if len(bins) == 1:
+            raise ValueError('no complete different-sentence assignment')
+        pos = min(pos, len(bins) - 2)
+        bins[pos].extend(bins.pop(pos + 1))
+
+    rng = np.random.Generator(np.random.PCG64(0))
+    draws = np.empty((100, len(keys)), dtype=int)
+    for block in bins:
+        groups = defaultdict(list)
+        for i in block:
+            groups[keys[i]].append(i)
+        groups = list(groups.values())
+        largest = max(map(len, groups))
+        for row in draws:
+            rng.shuffle(groups)
+            for group in groups:
+                rng.shuffle(group)
+            order = [i for group in groups for i in group]
+            # Both rotation arcs are at least as long as any one sentence group.
+            offset = rng.integers(largest, len(order) - largest + 1)
+            row[order] = np.roll(order, offset)
+    lengths = np.asarray(frames)
+    delta = np.abs(lengths[draws] - lengths) / 100
+    labels = np.asarray(keys)
+    coverage = float(np.mean(labels[draws] != labels))
+    if coverage != 1 or not np.all(np.sort(draws, axis=1) == np.arange(len(keys))):
+        raise ValueError('invalid duration assignments')
+    return draws, dict(coverage=coverage, draws=len(draws), mean_seconds=float(delta.mean()),
+                       p95_seconds=float(np.percentile(delta, 95)), max_seconds=float(delta.max()))
 
 
 def paired_gap(refs, runs_a, runs_b, groups, samples=2000, seed=0):
