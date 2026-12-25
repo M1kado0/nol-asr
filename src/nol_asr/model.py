@@ -70,12 +70,16 @@ class Recognizer(nn.Module):
         self.blocks = nn.ModuleList(Block(dim, heads, dropout) for _ in range(layers))
         self.output = nn.Linear(dim, len(SYMBOL_LIST) + 1)
 
-    def forward(self, features, lengths):
+    def forward(self, features, lengths, middle=False):
+        """Log-probabilities and lengths. `middle` adds the same prediction from the middle block."""
         x = self.subsample(features[:, None])
         b, c, t, f = x.shape
         x = self.project(x.permute(0, 2, 1, 3).reshape(b, t, c * f))
         lengths = (lengths + 3) // 4
         real = torch.arange(t, device=x.device)[None] < lengths[:, None]
-        for block in self.blocks:
+        for n, block in enumerate(self.blocks, 1):
             x = block(x, real)
-        return self.output(x).float().log_softmax(-1), lengths
+            if middle and n == (len(self.blocks) + 1) // 2:
+                early = self.output(x).float().log_softmax(-1)
+        out = self.output(x).float().log_softmax(-1)
+        return (out, lengths, early) if middle else (out, lengths)

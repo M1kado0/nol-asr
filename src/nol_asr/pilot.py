@@ -1,5 +1,6 @@
 """Run the six pilot trainings, then score Kyrgyz once.
 
+    python -m nol_asr.pilot start    # picks a start that does not get stuck, writes start.json
     python -m nol_asr.pilot tune     # picks the learning rate on donor dev data, writes pilot.json
     python -m nol_asr.pilot train    # resumes after an interruption
     python -m nol_asr.pilot score    # refuses to run until all six are finished
@@ -24,28 +25,46 @@ SETTINGS = Path("pilot.json")
 
 STEPS, WARMUP, CHECK = 64000, 4000, 2000  # about 48 epochs of 60 h
 PEAKS, TUNE_STEPS, TUNE_SEED = (2e-4, 4e-4), 8000, 100
+# With augmentation from step 0 the Turkic arm got stuck at 73% CER while the control arm learned.
+STARTS = {"clean": dict(clean=2000), "middle": dict(middle=0.3), "both": dict(clean=2000, middle=0.3)}
+START_STEPS, START_FILE = 3000, Path("start.json")
+
+
+def start():
+    """Try the fixes on the arm that got stuck. Fixed rule: lowest mean dev CER, which must be below 65."""
+    langs, means = ARMS["turkic"], {}
+    for name, options in STARTS.items():
+        folder = Path("runs/start") / name
+        if not (folder / "done").exists():
+            train(folder, [STORES / f"{x}_train" for x in langs], [STORES / f"{x}_dev" for x in langs], STEPS,
+                  TUNE_SEED, PEAKS[0], WARMUP, 1000, stop_at=START_STEPS, **options)
+            (folder / "done").touch()
+        means[name] = float(np.mean(list(last_dev(folder).values())))
+    print(means, flush=True)
+    best = min(means, key=means.get)
+    if means[best] >= 65:
+        raise SystemExit("no start works; not continuing")
+    START_FILE.write_text(json.dumps(STARTS[best]) + "\n")
 
 
 def tune():
     """Same short runs for both arms. Fixed rule: lowest dev CER averaged over all six languages."""
     if found := problems():
         raise SystemExit("\n".join(found))
-    means = {}
+    options, means = json.loads(START_FILE.read_text()), {}
     for peak in PEAKS:
         scores = []
         for arm, langs in ARMS.items():
             folder = Path("runs/tune") / f"{arm}_{peak}"
             if not (folder / "done").exists():
                 train(folder, [STORES / f"{x}_train" for x in langs], [STORES / f"{x}_dev" for x in langs], STEPS,
-                      TUNE_SEED, peak, WARMUP, CHECK, stop_at=TUNE_STEPS)
+                      TUNE_SEED, peak, WARMUP, CHECK, stop_at=TUNE_STEPS, **options)
                 (folder / "done").touch()
             scores += last_dev(folder).values()
         means[peak] = float(np.mean(scores))
     print(means, flush=True)
     best = min(means, key=means.get)
-    if means[best] > 70:
-        raise SystemExit("neither rate learns; not starting the pilot")
-    SETTINGS.write_text(json.dumps(dict(steps=STEPS, peak=best, warmup=WARMUP, check=CHECK), indent=1) + "\n")
+    SETTINGS.write_text(json.dumps(dict(steps=STEPS, peak=best, warmup=WARMUP, check=CHECK, **options), indent=1) + "\n")
 
 
 def run_all():
@@ -100,4 +119,4 @@ def score():
 
 
 if __name__ == "__main__":
-    {"tune": tune, "train": run_all, "score": score}[sys.argv[1]]()
+    {"start": start, "tune": tune, "train": run_all, "score": score}[sys.argv[1]]()

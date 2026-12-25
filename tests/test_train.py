@@ -39,7 +39,7 @@ def test_every_clip_appears_once_per_epoch_within_the_limit():
 def test_resumed_run_equals_uninterrupted_run(tmp_path):
     s = make_store(tmp_path / "s")
     size = dict(dim=32, layers=1, heads=2)
-    options = dict(steps=6, seed=3, warmup=2, check=3, model_size=size, device="cpu")
+    options = dict(steps=6, seed=3, warmup=2, check=3, clean=2, middle=0.3, model_size=size, device="cpu")
     whole = train(tmp_path / "a", [s], [s], **options)
     train(tmp_path / "b", [s], [s], stop_at=3, **options)
     parts = train(tmp_path / "b", [s], [s], **options)

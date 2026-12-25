@@ -3,7 +3,9 @@
 cd "$(dirname "$0")/.." || exit 1
 export PYTHONPATH=src
 mkdir -p runs
-for stage in tune train; do
+echo $$ > runs/pilot.pid  # stop only this process group
+for stage in start tune train; do
+    [ "$stage" = start ] && [ -f start.json ] && continue
     [ "$stage" = tune ] && [ -f pilot.json ] && continue
     for attempt in 1 2 3 4 5; do
         echo "$(date '+%F %T') $stage, attempt $attempt"

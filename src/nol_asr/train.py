@@ -21,6 +21,8 @@ from .scoring import cer
 FRAMES_PER_BATCH = 19200
 # The GPU spends time preparing for every new tensor shape, so batches use few lengths.
 LENGTH_STEP = 200
+# A stuck model repeats a few frequent letters at 70-75% CER. Stop instead of reporting it.
+STUCK_STEP, STUCK_CER = 8000, 65
 
 
 def padded(frames):
@@ -90,12 +92,13 @@ def rate(step, steps, peak, warmup):
 
 
 def train(run, train_stores, dev_stores, steps, seed, peak=2e-4, warmup=2000, check=2000, stop_at=None,
-          model_size=None, device=None):
+          clean=0, middle=0.0, model_size=None, device=None):
+    """`clean`: steps before augmentation starts. `middle`: weight of the loss on the middle block."""
     run = Path(run)
     run.mkdir(parents=True, exist_ok=True)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     settings = dict(train=list(map(str, train_stores)), dev=list(map(str, dev_stores)), steps=steps, seed=seed,
-                    peak=peak, warmup=warmup, frames=FRAMES_PER_BATCH, model=model_size or {})
+                    peak=peak, warmup=warmup, frames=FRAMES_PER_BATCH, clean=clean, middle=middle, model=model_size or {})
     saved = run / "settings.json"
     if saved.exists() and json.loads(saved.read_text()) != settings:
         raise SystemExit(f"{run} was started with other settings")
@@ -131,12 +134,13 @@ def train(run, train_stores, dev_stores, steps, seed, peak=2e-4, warmup=2000, ch
         rng = np.random.default_rng([seed, 1, step])
         torch.manual_seed(seed * 1_000_003 + step)
         picked = [rows[i][0][rows[i][1]] for i in order[position]]
-        x, n, y, m = collate([(mask_spectrogram(f, rng), p) for f, p in picked])
+        x, n, y, m = collate([(mask_spectrogram(f, rng) if step >= clean else f, p) for f, p in picked])
         for g in optimizer.param_groups:
             g["lr"] = rate(step, steps, peak, warmup)
         with torch.autocast(device, torch.float16, enabled=device == "cuda"):
-            p, k = model(x.to(device), n.to(device))
-        loss = nn.functional.ctc_loss(p.transpose(0, 1), y, k.cpu(), m, blank=BLANK, zero_infinity=True)
+            p, k, *early = model(x.to(device), n.to(device), middle > 0)
+        ctc = lambda q: nn.functional.ctc_loss(q.transpose(0, 1), y, k.cpu(), m, blank=BLANK, zero_infinity=True)
+        loss = (1 - middle) * ctc(p) + middle * ctc(early[0]) if early else ctc(p)
         optimizer.zero_grad()
         scaler.scale(loss).backward()
         scaler.unscale_(optimizer)
@@ -160,6 +164,8 @@ def train(run, train_stores, dev_stores, steps, seed, peak=2e-4, warmup=2000, ch
                       for name, d in dev.items()}
             log.write(json.dumps(dict(step=step, dev_cer=scores)) + "\n")
             started = time.time()
+            if step >= STUCK_STEP and np.mean(list(scores.values())) > STUCK_CER:
+                raise SystemExit(f"{run} is stuck at step {step}: {scores}")
     log.close()
     return model
 
