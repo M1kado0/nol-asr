@@ -187,7 +187,9 @@ class CommonVoice:
                 for m in tar:
                     name = Path(m.name).name
                     if name in wanted:
-                        (folder / name).write_bytes(member_bytes(tar, m))
+                        part = folder / f"{name}.part"  # An interrupted write must not look like a finished clip.
+                        part.write_bytes(member_bytes(tar, m))
+                        part.replace(folder / name)
                         wanted.discard(name)
         if wanted:
             raise FileNotFoundError(f"{len(wanted)} clips missing from {self.archive}")

@@ -1,6 +1,10 @@
-import numpy as np
+import io
+import tarfile
+from pathlib import Path
 
-from nol_asr.data import Clip, join_clips, select_clips
+import pytest
+
+from nol_asr.data import Clip, CommonVoice, join_clips, select_clips
 
 
 def clips(n, speaker, seconds=4.0, start=0):
@@ -44,3 +48,22 @@ def test_clips_without_a_speaker_are_never_joined():
     pool = [Clip(str(i), None, f"t{i}", "ab", 5.0) for i in range(4)]
     assert all(len(g) == 1 for g in join_clips(pool, target=16.0, seed=0))
     assert len(select_clips(pool, 1, 0.001, 0)) == 4
+
+
+def test_interrupted_extraction_never_leaves_a_short_clip(tmp_path, monkeypatch):
+    archive, sound = tmp_path / "cv-ky.tar.gz", b"x" * 1000
+    with tarfile.open(archive, "w:gz") as tar:
+        member = tarfile.TarInfo("clips/a.mp3")
+        member.size = len(sound)
+        tar.addfile(member, io.BytesIO(sound))
+    corpus, write = CommonVoice(archive, "ky"), Path.write_bytes
+
+    def cut(path, data):
+        write(path, data[:10])
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "write_bytes", cut)
+        with pytest.raises(KeyboardInterrupt):
+            corpus.extract(["a.mp3"], tmp_path / "clips")
+    assert corpus.extract(["a.mp3"], tmp_path / "clips")("a.mp3") == sound

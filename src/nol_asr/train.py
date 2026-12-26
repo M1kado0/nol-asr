@@ -132,7 +132,20 @@ def train(run, train_stores, dev_stores, steps, seed, peak=2e-4, warmup=2000, ch
         scaler.load_state_dict(c["scaler"])
         step, epoch, position = c["step"], c["epoch"], c["position"]
 
-    log = open(run / "log.jsonl", "a", buffering=1)
+    records = run / "log.jsonl"
+    scored = {r["step"] for r in map(json.loads, records.open()) if "dev_cer" in r} if records.exists() else set()
+    log = open(records, "a", buffering=1)
+
+    def check_dev():
+        scores = {name: round(float(cer([i["phones"] for i in d.items], transcribe(model, d, device))), 2)
+                  for name, d in dev.items()}
+        log.write(json.dumps(dict(step=step, dev_cer=scores)) + "\n")
+        if step >= STUCK_STEP and np.mean(list(scores.values())) > STUCK_CER:
+            (run / "stuck").write_text(f"{run} is stuck at step {step}: {scores}")
+            raise Stuck((run / "stuck").read_text())
+
+    if step and step not in scored:  # A crash after the checkpoint lost its dev score and the stuck check.
+        check_dev()
     order = batches(lengths, FRAMES_PER_BATCH, seed, epoch)
     started, heard, losses, skipped = time.time(), 0, [], 0
     model.train()
@@ -170,13 +183,8 @@ def train(run, train_stores, dev_stores, steps, seed, peak=2e-4, warmup=2000, ch
                          step=step, epoch=epoch, position=position)
             torch.save(state, checkpoint.with_suffix(".tmp"))
             os.replace(checkpoint.with_suffix(".tmp"), checkpoint)
-            scores = {name: round(float(cer([i["phones"] for i in d.items], transcribe(model, d, device))), 2)
-                      for name, d in dev.items()}
-            log.write(json.dumps(dict(step=step, dev_cer=scores)) + "\n")
+            check_dev()
             started = time.time()
-            if step >= STUCK_STEP and np.mean(list(scores.values())) > STUCK_CER:
-                (run / "stuck").write_text(f"{run} is stuck at step {step}: {scores}")
-                raise Stuck((run / "stuck").read_text())
     log.close()
     return model
 

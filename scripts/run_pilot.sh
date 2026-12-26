@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.." || exit 1
 export PYTHONPATH=src
 mkdir -p runs
 echo $$ > runs/pilot.pid  # stop only this process group
+echo "Logging to runs/pilot.log"
+exec >> runs/pilot.log 2>&1
 
 say() {
     echo "$(date '+%F %T') $1"
