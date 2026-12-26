@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 302" role="img">
+<title>Kyrgyz shared-alphabet CER (lower is better)</title>
+<rect width="800" height="302" fill="#fafaf7"/>
+<g font-family="Arial, sans-serif" fill="#162b36">
+<text x="22" y="32" font-size="20">Kyrgyz shared-alphabet CER (lower is better)</text>
+<circle cx="554" cy="26" r="6" fill="#006d67"/><text x="566" y="31" font-size="15">Turkic</text>
+<circle cx="666" cy="26" r="6" fill="#a34519"/><text x="678" y="31" font-size="15">Control</text>
+<path d="M166 58v195" stroke="#d1d9db"/>
+<text x="160" y="279" font-size="15">0%</text>
+<path d="M276 58v195" stroke="#d1d9db"/>
+<text x="270" y="279" font-size="15">12%</text>
+<path d="M386 58v195" stroke="#d1d9db"/>
+<text x="380" y="279" font-size="15">24%</text>
+<path d="M496 58v195" stroke="#d1d9db"/>
+<text x="490" y="279" font-size="15">36%</text>
+<path d="M606 58v195" stroke="#d1d9db"/>
+<text x="600" y="279" font-size="15">48%</text>
+<path d="M716 58v195" stroke="#d1d9db"/>
+<text x="710" y="279" font-size="15">60%</text>
+<text x="22" y="111" font-size="16">FLEURS</text>
+<rect x="166" y="73" width="234.05" height="28" fill="#006d67"/>
+<text x="408.05" y="93" font-size="15">25.53%</text>
+<rect x="166" y="109" width="410.15" height="28" fill="#a34519"/>
+<text x="584.15" y="129" font-size="15">44.74%</text>
+<text x="22" y="207" font-size="16">Common Voice</text>
+<rect x="166" y="169" width="346.39" height="28" fill="#006d67"/>
+<text x="520.39" y="189" font-size="15">37.79%</text>
+<rect x="166" y="205" width="480.0" height="28" fill="#a34519"/>
+<text x="654.0" y="225" font-size="15">52.36%</text>
+</g></svg>

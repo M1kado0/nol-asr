@@ -114,8 +114,9 @@ class FeatureStore:
                 phones = " ".join(c.phones for c in group)
                 x.tofile(out)
                 items.append(
-                    dict(start=start, frames=len(x), phones=phones, lang=lang, speaker=group[0].speaker,
-                         clips=[c.id for c in group], text=" ".join(c.text for c in group))
+                    {"start": start, "frames": len(x), "phones": phones, "lang": lang,
+                     "speaker": group[0].speaker, "clips": [c.id for c in group],
+                     "text": " ".join(c.text for c in group)}
                 )
                 start += len(x)
         (folder / "index.json").write_text(json.dumps(items, ensure_ascii=False))
@@ -141,6 +142,16 @@ def _clip(rejected, id, speaker, text, seconds, lang):
     return Clip(id, speaker, " ".join(text.split()), phones, seconds)
 
 
+def member_bytes(tar, member):
+    if not member.isfile():
+        raise ValueError('expected a regular archive member')
+    stream = tar.extractfile(member)
+    if stream is None:
+        raise ValueError('missing archive member')
+    with stream:
+        return stream.read()
+
+
 class CommonVoice:
     """Reads a Common Voice archive without unpacking all of it."""
 
@@ -151,7 +162,7 @@ class CommonVoice:
             for m in tar:
                 name = Path(m.name).name
                 if re.fullmatch(r"(validated|train|dev|test|clip_durations)\.tsv", name):
-                    text = tar.extractfile(m).read().decode("utf8")
+                    text = member_bytes(tar, m).decode("utf8")
                     rows = list(csv.DictReader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE))
                     if name == "clip_durations.tsv":
                         self.seconds = {r["clip"]: float(r["duration[ms]"]) / 1000 for r in rows}
@@ -176,7 +187,7 @@ class CommonVoice:
                 for m in tar:
                     name = Path(m.name).name
                     if name in wanted:
-                        (folder / name).write_bytes(tar.extractfile(m).read())
+                        (folder / name).write_bytes(member_bytes(tar, m))
                         wanted.discard(name)
         if wanted:
             raise FileNotFoundError(f"{len(wanted)} clips missing from {self.archive}")
@@ -208,10 +219,11 @@ class Karakalpak:
 
     def audio(self, id):
         f, g, row = self._where[id]
-        if self._cache[0] != (f, g):
+        key, column = self._cache
+        if key != (f, g) or column is None:
             column = self._pq.ParquetFile(f).read_row_group(g, columns=["audio"]).column("audio")
             self._cache = ((f, g), column)
-        return self._cache[1][row].as_py()["bytes"]
+        return column[row].as_py()["bytes"]
 
     def in_file_order(self, clips):
         return sorted(clips, key=lambda c: tuple(map(str, self._where[c.id][:1])) + self._where[c.id][1:])

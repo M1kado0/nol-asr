@@ -1,6 +1,6 @@
 [project]
 name = "nol-asr"
-version = "0.0.0"
+version = "0.1.0"
 description = "Zero-shot Kazakh speech recognition from other languages"
 license = "MIT"
 readme = "README.md"
@@ -9,6 +9,27 @@ dependencies = ["huggingface-hub", "numpy", "pyarrow", "soundfile", "torch", "to
 
 [project.optional-dependencies]
 dev = ["pytest"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'"]
+
+constraint-dependencies = ["torch==2.14.1+cu126", "torchaudio==2.11.0+cu126", "numpy==2.5.5",
+    "cuda-bindings==12.9.7", "cuda-pathfinder==1.6.0", "filelock==4.6.1", "markupsafe==3.0.3", "setuptools==78.1.0"]
+
+[tool.uv.sources]
+huggingface-hub = { index = "pypi" }
+pytest = { index = "pypi" }
+pyarrow = { index = "pypi" }
+soundfile = { index = "pypi" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

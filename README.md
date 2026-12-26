@@ -1,87 +1,77 @@
-# Zero hours of Kazakh
+# Nol-ASR: zero hours of Kazakh
 
-Can a speech recognizer learn Kazakh without hearing any? This project trains models from scratch on related Turkic languages and tests them on a language they never heard.
+**Kyrgyz pilot.** Can a speech recognizer trained from scratch on other languages transcribe a language it never trained on? The pilot tests this on Kyrgyz. The planned Kazakh study has no results yet.
 
-**Status:** the Kyrgyz pilot is scored. There are no Kazakh results yet.
+Six Conformer-CTC models trained on approximately 60 hours each. The Turkic mixture made fewer errors on both retained Kyrgyz subsets. On FLEURS, the primary test, the difference was 19.21 percentage points.
 
-## Result
+| Kyrgyz test | Turkic CER | Control CER | Gap (pp) | 95% interval (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| FLEURS | 25.53% | 44.74% | 19.21 | 18.58 to 19.87 |
+| Common Voice | 37.79% | 52.36% | 14.58 | 14.05 to 15.06 |
 
-On Kyrgyz, which neither mixture trained on, the Turkic mixture made far fewer errors than the control mixture.
+FLEURS retained **750 of 977 clips** (263 of 350 sentences). The spelling rules excluded unsupported text, including digits and Latin letters. Common Voice retained **1,602 of 1,616 clips**. Three account IDs from Turkish training occur in 26 Common Voice test clips. Excluding those clips after scoring gives a 14.60-point gap. An account ID need not identify one speaker.
 
-| Test set | Turkic mixture | Control mixture | Control minus Turkic, 95% interval |
-| --- | --- | --- | --- |
-| FLEURS Kyrgyz, primary | **25.5%** (25.1 to 25.9) | 44.7% (44.3 to 45.2) | 19.2 points (18.6 to 19.9) |
-| Common Voice Kyrgyz | 37.8% (37.5 to 38.0) | 52.4% (52.0 to 52.6) | 14.6 points (14.1 to 15.1) |
+![Mean error rates for the two mixtures on the retained Kyrgyz tests](figures/transfer_results.svg)
 
-The numbers are character error rates in the shared phonetic alphabet, pooled, spaces included. Lower is better. Each cell is the mean of three seeds with their range. The interval resamples sentences and does not include seed spread.
+## What the numbers mean
 
-- **Control checks:** when each output is paired with another clip of similar length, FLEURS CER is 85.8% (Turkic) and 83.9% (control). Both models respond to the content of the audio.
-- **Robustness:** without spaces the FLEURS gap is 15.6 points. With all five close sound pairs merged it is 19.0.
-- **On their own languages** the control models did better (7.3 to 7.6%) than the Turkic ones (9.3 to 9.4%).
+Hand-written rules map spelling to a shared alphabet. CER counts character edits in that alphabet, including spaces, divided by total reference characters. It does not measure Kyrgyz spelling accuracy or agreement with independently annotated speech sounds. No native-speaker validation of the Kyrgyz rules has been recorded.
 
-All gates fixed in [the scoring rules](PILOT.md) passed.
+Each cell averages three seeds. The gap is control minus Turkic, computed before rounding. Paired bootstrap intervals resample sentences with the trained models held fixed. They do not cover retraining or a different choice of corpora.
 
-### What this does not show
+When predictions were reassigned to other sentences of similar duration, FLEURS CER rose to 85.84% for Turkic and 83.95% for control. The gap reversed to −1.89 points. This makes output length alone an unlikely explanation for the observed advantage.
 
-- Nothing about Kazakh yet.
-- That language relatedness causes the gap. These are two particular mixtures, with different corpora, domains and recording conditions.
-- The Karakalpak corpus, a close relative of Kyrgyz, supplies 45% of the Turkic labels. The Turkic training schedule also presented 11.9% more label characters than the control one.
-- CER is measured on sounds, not on Kyrgyz spelling. The conversion rules are hand-written, and no Kyrgyz speaker has checked them.
+[Full results and sensitivity checks](RESULTS.md) · [Scoring protocol](PILOT.md) · [Aggregate JSON](results/pilot.json)
 
-## Pilot
+## Experiment
 
-The pilot compares two specific training mixtures on **Kyrgyz** before the Kazakh evaluation. It cannot isolate language relatedness as the cause of a difference.
-
-| | Turkic mixture | Control mixture |
+| | Turkic | Non-Turkic control |
 | --- | --- | --- |
-| Languages, about 20 h each | Karakalpak, Uzbek, Turkish | Georgian, Hungarian, Welsh |
-| Models | 3 seeds | 3 seeds |
+| Training languages | Karakalpak, Uzbek, Turkish | Georgian, Hungarian, Welsh |
+| Original audio | 60.00 h | 59.64 h |
+| Model | 24.7M parameters | 24.7M parameters |
+| Runs | 3 × 64,000 steps | 3 × 64,000 steps |
 
-- **Model:** Conformer-CTC, 24.7M parameters, random initialization. No pretrained encoder and no language model.
-- **Output:** a shared phonetic alphabet. Hand-written rules convert each spelling, so all languages use the same symbols.
-- **Tests:** FLEURS Kyrgyz (750 clips) and the Common Voice Kyrgyz test split (1,602 clips).
-- **Metric:** character error rate (CER) in the shared alphabet. The interval resamples sentences, and seed spread is shown separately.
-- **Controls:** about 60 h per mixture, with a cap of 0.5 h per known speaker per language. The Karakalpak corpus has no speaker labels. The Turkic schedule presents 11.9% more label characters.
-- **Order:** settings are chosen on the training languages only. The original training checks read Kyrgyz features and labels for integrity checks. Kyrgyz was scored once, after all six final checkpoints.
+All models started from random weights. No pretrained encoder, language model or Kyrgyz-labelled training set was used. Integrity checks inspected Kyrgyz features and references before training. Model selection used donor development data. Scoring rules were finalized during training before the first Kyrgyz score.
 
-Turkic seed 1 stalled at about 98% donor dev CER. We restarted the pilot with smaller initial residual projections. [Pilot scoring rules](PILOT.md) document the change and the cross-language account overlap. The primary decision uses FLEURS and two mismatch controls. Common Voice is reported separately.
-
-## Next
-
-The main study compares four mixtures on Kazakh, with a supervised Kazakh model as the reference.
+This comparison cannot isolate language relatedness. Corpora and recording conditions differ. Karakalpak supplies 44.90% of Turkic labels per pass and has no speaker IDs. The Turkic schedule presented 11.89% more label characters overall. See [limitations](RESULTS.md#limitations) for tuning history and overlap checks.
 
 ## Reproduce
 
-You need an NVIDIA GPU with 4 GB of memory, about 50 GB of disk and Python 3.12.
+Use a clean clone on Linux x86-64 with Python 3.12 and [uv](https://docs.astral.sh/uv/). The pilot ran on a 4 GB RTX 3050 Laptop. Allow space for the datasets and CUDA environment. The corpus files alone can exceed 40 GB.
 
 ```sh
-uv venv && uv pip install -e ".[dev]"
-.venv/bin/python scripts/download_public.py
+uv sync --locked --python 3.12 --extra dev
+uv pip check
+export PYTHONPATH=src
+CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 .venv/bin/python -m pytest -q
+.venv/bin/python scripts/figures.py --check
 ```
 
-Download Common Voice Scripted Speech 28.0 for Kyrgyz, Turkish, Uzbek, Hungarian, Welsh and Georgian from [Mozilla Data Collective](https://mozilladatacollective.com) into `data/raw/`. Then:
+These CPU checks need no corpora. The lock targets Linux x86-64 and CUDA 12.6 wheels. A fresh virtual environment passed local tests. Full training from a clean clone has not been replicated.
+
+For a new training run, use a compatible NVIDIA driver. Download Common Voice Scripted Speech 28.0 for `ky`, `tr`, `uz`, `ka`, `hu` and `cy` from [Mozilla Data Collective](https://mozilladatacollective.com). Put exactly one archive per language in `data/raw/` with the original `-<language>.tar.gz` suffix. Keep the tracked `start.json` and `pilot.json` to skip tuning.
 
 ```sh
 export PYTHONPATH=src
+.venv/bin/python scripts/download_public.py
 .venv/bin/python -m nol_asr.prepare kaa ky_fleurs ky uz tr ka hu cy
-.venv/bin/python -m nol_asr.check_data --include-tests  # separate integrity check
-.venv/bin/python -m nol_asr.pilot freeze                # once per reproduction
-sh scripts/run_pilot.sh                  # resumes if interrupted
+.venv/bin/python -m nol_asr.check_data --include-tests
+.venv/bin/python -m nol_asr.pilot freeze
+sh scripts/run_pilot.sh
 .venv/bin/python -m nol_asr.pilot score
 ```
 
-The frozen pilot uses the tracked `start.json` and `pilot.json`. Keep both files. Scoring verifies donor digests and run settings. It writes `runs/pilot/result.json` and per-model predictions locally.
+Freeze once per new reproduction. Resume interrupted training with the launcher. Scoring checks donor digests and settings, then writes `runs/pilot/result.json` and local predictions. Never regenerate stores in a scored workspace. The published aggregates live separately under `results/`.
 
-## Data
+## Sources and license
 
-| Corpus | Used for | License |
+| Source | Use | Reported license |
 | --- | --- | --- |
-| [Karakalpak Speech Corpus](https://huggingface.co/datasets/atikuwu/karakalpak-speech-corpus) | training | CC BY 4.0 |
-| Common Voice 28.0 | training, Kyrgyz test | CC0 1.0 |
-| [FLEURS](https://huggingface.co/datasets/google/fleurs) | Kyrgyz test | CC BY 4.0 |
+| [Karakalpak Speech Corpus, Kadirbergenov, Tleumuratov and Nasiredinov](https://huggingface.co/datasets/atikuwu/karakalpak-speech-corpus) | Donor training and development | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Common Voice Scripted Speech 28.0, Mozilla and contributors](https://mozilladatacollective.com) | Donors and Kyrgyz evaluation | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [FLEURS, Google, Conneau et al.](https://huggingface.co/datasets/google/fleurs) | Kyrgyz evaluation | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-This repository contains no audio or transcripts from these corpora.
+The [Karakalpak corpus paper](https://zenodo.org/records/23291730) describes the source recordings. The [download script](scripts/download_public.py) pins the Karakalpak and FLEURS revisions. Local preparation filters clips and converts transcripts to the shared alphabet. Obtain the original corpora from their distributors under their terms. This repository distributes code and aggregate measurements only. No audio, corpus transcripts, account IDs, per-clip predictions or model weights are included.
 
-## License
-
-Code: MIT.
+Code: [MIT](LICENSE).

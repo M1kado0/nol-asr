@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite this software if you use the Nol-ASR pilot or its aggregate results."
+title: "Nol-ASR: Zero hours of Kazakh, Kyrgyz pilot"
+type: software
+authors:
+  - family-names: Sagat
+    given-names: Aldiyar
+repository-code: "https://github.com/M1kado0/nol-asr"
+license: MIT
+version: "0.1.0"

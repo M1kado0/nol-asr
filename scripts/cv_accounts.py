@@ -6,7 +6,6 @@ import numpy as np
 
 from nol_asr.scoring import cer, paired_gap
 
-
 stores = Path('data/stores')
 runs = Path('runs/pilot')
 
@@ -36,10 +35,12 @@ def main():
         selected = {arm: [[h[i] for i in ids] for h in runs_] for arm, runs_ in predictions.items()}
         scores = {arm: [float(cer(refs, h)) for h in runs_] for arm, runs_ in selected.items()}
         gap = paired_gap(refs, selected['turkic'], selected['control'], groups, samples=2000, seed=0)
-        return dict(clips=len(ids), accounts=len(set(groups)), shared_accounts=len(set(groups) & known),
-                    characters=sum(map(len, refs)), cer=scores,
-                    mean={k: float(np.mean(v)) for k, v in scores.items()},
-                    control_minus_turkic=list(map(float, gap)))
+        return {
+            'clips': len(ids), 'accounts': len(set(groups)), 'shared_accounts': len(set(groups) & known),
+            'characters': sum(map(len, refs)), 'cer': scores,
+            'mean': {k: float(np.mean(v)) for k, v in scores.items()},
+            'control_minus_turkic': list(map(float, gap)),
+        }
 
     full = summary(range(len(rows)))
     for arm in predictions:
@@ -47,8 +48,8 @@ def main():
     subset = summary([i for i, account in enumerate(accounts) if account not in known])
     if (full['clips'], full['shared_accounts'], subset['clips'], subset['shared_accounts']) != (1602, 3, 1576, 0):
         raise ValueError('Unexpected pilot account overlap')
-    print(json.dumps(dict(post_hoc=True, cluster='account', draws=2000, seed=0,
-                          all_retained=full, excluding_known_train_accounts=subset), indent=2))
+    print(json.dumps({'post_hoc': True, 'cluster': 'account', 'draws': 2000, 'seed': 0,
+                      'all_retained': full, 'excluding_known_train_accounts': subset}, indent=2))
 
 
 if __name__ == '__main__':

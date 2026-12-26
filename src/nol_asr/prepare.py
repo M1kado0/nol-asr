@@ -11,7 +11,15 @@ from collections import Counter
 from pathlib import Path
 
 from .alphabet import UnsupportedText, to_phones
-from .data import Clip, CommonVoice, FeatureStore, Karakalpak, join_clips, select_clips
+from .data import (
+    Clip,
+    CommonVoice,
+    FeatureStore,
+    Karakalpak,
+    join_clips,
+    member_bytes,
+    select_clips,
+)
 
 HOURS, DEV_HOURS, SPEAKER_HOURS, JOINED_SECONDS = 20.0, 0.5, 0.5, 16.0
 STORES, HF = Path("data/stores"), Path("data/hf")
@@ -23,14 +31,15 @@ def _report(name, clips, groups, reasons, source_clips, shared=None):
         hours[c.speaker] += c.seconds / 3600
     seconds = sorted(sum(c.seconds for c in g) for g in groups)
     known = {k: v for k, v in hours.items() if k is not None}
-    info = dict(
-        store=name, clips=len(clips), hours=round(sum(hours.values()), 2), sentences=len({c.text for c in clips}),
-        speakers=len(known) or None, top_speaker_hours=round(max(known.values()), 2) if known else None,
-        utterances=len(groups), median_seconds=round(seconds[len(seconds) // 2], 1),
-        phones_per_second=round(sum(len(c.phones) for c in clips) / sum(c.seconds for c in clips), 1),
-        source_clips=source_clips, readable_pool=source_clips - reasons.total(),
-        rejected=reasons.total(), reasons=reasons,
-    )
+    info = {
+        'store': name, 'clips': len(clips), 'hours': round(sum(hours.values()), 2),
+        'sentences': len({c.text for c in clips}), 'speakers': len(known) or None,
+        'top_speaker_hours': round(max(known.values()), 2) if known else None,
+        'utterances': len(groups), 'median_seconds': round(seconds[len(seconds) // 2], 1),
+        'phones_per_second': round(sum(len(c.phones) for c in clips) / sum(c.seconds for c in clips), 1),
+        'source_clips': source_clips, 'readable_pool': source_clips - reasons.total(),
+        'rejected': reasons.total(), 'reasons': reasons,
+    }
     if shared is not None:
         info['shared_dev_phone_sequences_before_join'] = shared
     print(json.dumps(info), flush=True)
@@ -89,7 +98,8 @@ def common_voice(lang):
 
 def fleurs_kyrgyz():
     folder = HF / "fleurs/data/ky_kg"
-    rows = [r for r in csv.reader(open(folder / "test.tsv", encoding="utf8"), delimiter="\t", quoting=csv.QUOTE_NONE)]
+    with (folder / 'test.tsv').open(encoding='utf8') as source:
+        rows = list(csv.reader(source, delimiter='\t', quoting=csv.QUOTE_NONE))
     clips, dropped = [], 0
     for r in rows:
         try:
@@ -97,7 +107,7 @@ def fleurs_kyrgyz():
         except UnsupportedText:
             dropped += 1
     with tarfile.open(folder / "audio/test.tar.gz") as tar:
-        sounds = {Path(m.name).name: tar.extractfile(m).read() for m in tar if m.isfile()}
+        sounds = {Path(m.name).name: member_bytes(tar, m) for m in tar if m.isfile()}
     groups = [[c] for c in clips]
     FeatureStore.write(STORES / "ky_fleurs_test", groups, sounds.__getitem__, "ky")
     _report("ky_fleurs_test", clips, groups, Counter(unsupported=dropped), len(rows))
@@ -105,4 +115,9 @@ def fleurs_kyrgyz():
 
 if __name__ == "__main__":
     for name in sys.argv[1:]:
-        {"kaa": karakalpak, "ky_fleurs": fleurs_kyrgyz}.get(name, lambda: common_voice(name))()
+        if name == 'kaa':
+            karakalpak()
+        elif name == 'ky_fleurs':
+            fleurs_kyrgyz()
+        else:
+            common_voice(name)
