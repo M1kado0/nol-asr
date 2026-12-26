@@ -1,0 +1,377 @@
+{
+ "post_hoc": true,
+ "tests": {
+  "ky_fleurs_test": {
+   "words": 12474,
+   "wer": {
+    "turkic": [
+     84.96873496873496,
+     84.61600128266795,
+     85.28940195606862
+    ],
+    "control": [
+     103.71973705307039,
+     103.59147025813692,
+     101.37886804553472
+    ]
+   },
+   "mean_wer": {
+    "turkic": 84.95804606915718,
+    "control": 102.89669178558067
+   },
+   "error_free_clips": {
+    "turkic": [
+     0,
+     0,
+     0
+    ],
+    "control": [
+     0,
+     0,
+     0
+    ]
+   },
+   "gap_by_symbol_support": {
+    "more_turkic": {
+     "gap_points": 7.544699700507523,
+     "gap_points_other_ties": 7.506680296264414,
+     "percent_of_references": 16.513692365631893,
+     "missed_percent": {
+      "turkic": 40.82882648074543,
+      "control": 86.51636584783128
+     }
+    },
+    "comparable": {
+     "gap_points": 7.72116712397554,
+     "gap_points_other_ties": 6.717239647782501,
+     "percent_of_references": 66.79722386614301,
+     "missed_percent": {
+      "turkic": 16.923333011158004,
+      "control": 28.482446814222968
+     }
+    },
+    "more_control": {
+     "gap_points": -0.3626190348092755,
+     "gap_points_other_ties": -0.44116855867003824,
+     "percent_of_references": 4.0738150320116215,
+     "missed_percent": {
+      "turkic": 37.82356048600106,
+      "control": 28.922345483359745
+     }
+    },
+    "spaces": {
+     "gap_points": 3.634798515091193,
+     "gap_points_other_ties": 3.2592672297842578,
+     "percent_of_references": 12.615268736213483,
+     "missed_percent": {
+      "turkic": 13.468099624701466,
+      "control": 42.28079153872398
+     }
+    },
+    "insertions": {
+     "gap_points": 0.6728717203780334,
+     "gap_points_other_ties": 2.168899409981883
+    }
+   }
+  },
+  "ky_cv_test": {
+   "words": 10902,
+   "wer": {
+    "turkic": [
+     93.84516602458264,
+     93.96441019996331,
+     94.23041643735094
+    ],
+    "control": [
+     107.69583562649055,
+     109.24600990643918,
+     108.45716382315172
+    ]
+   },
+   "mean_wer": {
+    "turkic": 94.01333088729898,
+    "control": 108.46633645202716
+   },
+   "error_free_clips": {
+    "turkic": [
+     0,
+     0,
+     0
+    ],
+    "control": [
+     0,
+     0,
+     0
+    ]
+   },
+   "gap_by_symbol_support": {
+    "more_turkic": {
+     "gap_points": 6.447523439634821,
+     "gap_points_other_ties": 6.464546012462316,
+     "percent_of_references": 16.844283775248282,
+     "missed_percent": {
+      "turkic": 50.747300675495985,
+      "control": 89.02451997234189
+     }
+    },
+    "comparable": {
+     "gap_points": 5.335680656533754,
+     "gap_points_other_ties": 4.3165660990982495,
+     "percent_of_references": 66.78716856378762,
+     "missed_percent": {
+      "turkic": 29.742908693348358,
+      "control": 37.73198918781147
+     }
+    },
+    "more_control": {
+     "gap_points": -0.9917888484229482,
+     "gap_points_other_ties": -1.0885487360739678,
+     "percent_of_references": 3.870395506040773,
+     "missed_percent": {
+      "turkic": 64.54861111111111,
+      "control": 38.923611111111114
+     }
+    },
+    "spaces": {
+     "gap_points": 2.953864348013062,
+     "gap_points_other_ties": 2.596390318635686,
+     "percent_of_references": 12.49815215492333,
+     "missed_percent": {
+      "turkic": 22.444444444444446,
+      "control": 46.07885304659498
+     }
+    },
+    "insertions": {
+     "gap_points": 0.8300744065617494,
+     "gap_points_other_ties": 2.2864003081981608
+    }
+   }
+  }
+ },
+ "symbols": {
+  " ": {
+   "group": "spaces",
+   "turkic_labels": 312479,
+   "control_labels": 311354,
+   "ky_fleurs_test": 12.62,
+   "ky_cv_test": 12.5
+  },
+  "a": {
+   "group": "comparable",
+   "turkic_labels": 227379,
+   "control_labels": 233378,
+   "ky_fleurs_test": 11.95,
+   "ky_cv_test": 11.85
+  },
+  "b": {
+   "group": "comparable",
+   "turkic_labels": 61181,
+   "control_labels": 47841,
+   "ky_fleurs_test": 2.51,
+   "ky_cv_test": 3.13
+  },
+  "c": {
+   "group": "more_control",
+   "turkic_labels": 2484,
+   "control_labels": 15662,
+   "ky_fleurs_test": 0.16,
+   "ky_cv_test": 0.14
+  },
+  "d": {
+   "group": "comparable",
+   "turkic_labels": 83957,
+   "control_labels": 76687,
+   "ky_fleurs_test": 3.82,
+   "ky_cv_test": 3.79
+  },
+  "e": {
+   "group": "comparable",
+   "turkic_labels": 140365,
+   "control_labels": 193508,
+   "ky_fleurs_test": 5.03,
+   "ky_cv_test": 5.89
+  },
+  "f": {
+   "group": "comparable",
+   "turkic_labels": 7467,
+   "control_labels": 8997,
+   "ky_fleurs_test": 0.15,
+   "ky_cv_test": 0.09
+  },
+  "i": {
+   "group": "comparable",
+   "turkic_labels": 200083,
+   "control_labels": 185063,
+   "ky_fleurs_test": 4.14,
+   "ky_cv_test": 4.25
+  },
+  "j": {
+   "group": "more_turkic",
+   "turkic_labels": 61329,
+   "control_labels": 19036,
+   "ky_fleurs_test": 1.97,
+   "ky_cv_test": 2.14
+  },
+  "k": {
+   "group": "comparable",
+   "turkic_labels": 70435,
+   "control_labels": 58256,
+   "ky_fleurs_test": 2.03,
+   "ky_cv_test": 2.11
+  },
+  "l": {
+   "group": "comparable",
+   "turkic_labels": 134187,
+   "control_labels": 91586,
+   "ky_fleurs_test": 4.83,
+   "ky_cv_test": 4.6
+  },
+  "m": {
+   "group": "comparable",
+   "turkic_labels": 84066,
+   "control_labels": 66433,
+   "ky_fleurs_test": 2.29,
+   "ky_cv_test": 2.65
+  },
+  "n": {
+   "group": "comparable",
+   "turkic_labels": 134922,
+   "control_labels": 103449,
+   "ky_fleurs_test": 7.06,
+   "ky_cv_test": 6.34
+  },
+  "o": {
+   "group": "more_control",
+   "turkic_labels": 49345,
+   "control_labels": 102116,
+   "ky_fleurs_test": 3.56,
+   "ky_cv_test": 3.33
+  },
+  "p": {
+   "group": "comparable",
+   "turkic_labels": 24669,
+   "control_labels": 23379,
+   "ky_fleurs_test": 1.46,
+   "ky_cv_test": 1.51
+  },
+  "q": {
+   "group": "more_turkic",
+   "turkic_labels": 38989,
+   "control_labels": 4728,
+   "ky_fleurs_test": 3.18,
+   "ky_cv_test": 3.36
+  },
+  "r": {
+   "group": "comparable",
+   "turkic_labels": 136501,
+   "control_labels": 109571,
+   "ky_fleurs_test": 5.67,
+   "ky_cv_test": 4.9
+  },
+  "s": {
+   "group": "comparable",
+   "turkic_labels": 72054,
+   "control_labels": 75392,
+   "ky_fleurs_test": 2.14,
+   "ky_cv_test": 1.96
+  },
+  "t": {
+   "group": "comparable",
+   "turkic_labels": 90250,
+   "control_labels": 88106,
+   "ky_fleurs_test": 4.76,
+   "ky_cv_test": 4.83
+  },
+  "u": {
+   "group": "comparable",
+   "turkic_labels": 53885,
+   "control_labels": 35076,
+   "ky_fleurs_test": 3.25,
+   "ky_cv_test": 3.28
+  },
+  "v": {
+   "group": "more_control",
+   "turkic_labels": 8726,
+   "control_labels": 49838,
+   "ky_fleurs_test": 0.23,
+   "ky_cv_test": 0.33
+  },
+  "y": {
+   "group": "more_turkic",
+   "turkic_labels": 16683,
+   "control_labels": 3731,
+   "ky_fleurs_test": 2.51,
+   "ky_cv_test": 1.99
+  },
+  "z": {
+   "group": "comparable",
+   "turkic_labels": 31487,
+   "control_labels": 23571,
+   "ky_fleurs_test": 1.12,
+   "ky_cv_test": 1.41
+  },
+  "ø": {
+   "group": "comparable",
+   "turkic_labels": 12899,
+   "control_labels": 13186,
+   "ky_fleurs_test": 2.17,
+   "ky_cv_test": 1.75
+  },
+  "č": {
+   "group": "more_turkic",
+   "turkic_labels": 13109,
+   "control_labels": 5338,
+   "ky_fleurs_test": 1.12,
+   "ky_cv_test": 1.39
+  },
+  "ŋ": {
+   "group": "more_turkic",
+   "turkic_labels": 16253,
+   "control_labels": 1813,
+   "ky_fleurs_test": 0.39,
+   "ky_cv_test": 0.26
+  },
+  "ǰ": {
+   "group": "more_turkic",
+   "turkic_labels": 8169,
+   "control_labels": 1765,
+   "ky_fleurs_test": 1.66,
+   "ky_cv_test": 1.5
+  },
+  "ɡ": {
+   "group": "comparable",
+   "turkic_labels": 31636,
+   "control_labels": 45276,
+   "ky_fleurs_test": 0.91,
+   "ky_cv_test": 0.78
+  },
+  "ɯ": {
+   "group": "more_turkic",
+   "turkic_labels": 102646,
+   "control_labels": 32242,
+   "ky_fleurs_test": 4.15,
+   "ky_cv_test": 4.62
+  },
+  "ʁ": {
+   "group": "more_turkic",
+   "turkic_labels": 14011,
+   "control_labels": 3512,
+   "ky_fleurs_test": 1.54,
+   "ky_cv_test": 1.58
+  },
+  "ʃ": {
+   "group": "comparable",
+   "turkic_labels": 35303,
+   "control_labels": 37383,
+   "ky_fleurs_test": 1.5,
+   "ky_cv_test": 1.67
+  },
+  "χ": {
+   "group": "more_control",
+   "turkic_labels": 7313,
+   "control_labels": 15383,
+   "ky_fleurs_test": 0.12,
+   "ky_cv_test": 0.06
+  }
+ }
+}

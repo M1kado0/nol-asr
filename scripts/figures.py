@@ -83,6 +83,19 @@ def main():
         row = f'| {label} | {scores[0]:.2f}% | {scores[1]:.2f}% | {gap:.2f} | {low:.2f} to {high:.2f} |'
         if row not in readme or abs(scores[1] - scores[0] - gap) > 1e-9:
             raise SystemExit(f'Check README row: {label}')
+    fleurs = load('diagnostics')['tests']['ky_fleurs_test']
+    parts = fleurs['gap_by_symbol_support']
+    rare, similar = parts['more_turkic'], parts['comparable']['missed_percent']
+    low, high = load('cv_accounts')['all_retained']['control_minus_turkic'][1:]
+    for fact in (
+        f"{fleurs['mean_wer']['turkic']:.1f}% for Turkic and {fleurs['mean_wer']['control']:.1f}% for control",
+        (f"{rare['percent_of_references']:.1f}% of FLEURS reference characters and account for "
+         f"{rare['gap_points']:.1f} of the {full[0]['control_minus_turkic'][0]:.1f} points"),
+        f"({similar['turkic']:.1f}% against {similar['control']:.1f}%)",
+        f'{low:.2f} to {high:.2f}.',
+    ):
+        if fact not in readme:
+            raise SystemExit(f'Check README: {fact}')
 
 
 if __name__ == '__main__':

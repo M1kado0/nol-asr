@@ -43,7 +43,53 @@ The 5% window applies to initial bins. Merging bins to avoid sentence collisions
 | ŋ → n | 19.41 | 14.70 |
 | All five merges | 19.05 | 18.57 |
 
-[Per-seed results and intervals](results/sensitivity.json). These changes operate on saved strings. They cannot show what would happen under a different training alphabet. The Kyrgyz references contain no `æ`. The Turkic models sometimes predict it. The control mixture has no training examples of `æ`.
+[Per-seed results and intervals](results/sensitivity.json). These changes operate on saved strings. They cannot show what would happen under a different training alphabet. They cover four of the eight symbols that the control mixture heard least ([symbol support](#symbol-support)). The Kyrgyz references contain no `æ`. The Turkic models sometimes predict it. The control mixture has no training examples of `æ`.
+
+## Word errors
+
+This check was added after scoring. Words are space-separated strings in the shared alphabet, so the values do not describe Kyrgyz spelling. Insertions can push the rate above 100%.
+
+| Test | Mixture | Seed 1 | Seed 2 | Seed 3 | Mean WER |
+| --- | --- | ---: | ---: | ---: | ---: |
+| FLEURS | Turkic | 84.97 | 84.62 | 85.29 | 84.96 |
+| FLEURS | Control | 103.72 | 103.59 | 101.38 | 102.90 |
+| Common Voice | Turkic | 93.85 | 93.96 | 94.23 | 94.01 |
+| Common Voice | Control | 107.70 | 109.25 | 108.46 | 108.47 |
+
+No model transcribed any test clip without an error. The transcripts are not usable. No supervised or pretrained system was tested on these clips, so the pilot has no reference point for a good score.
+
+## Symbol support
+
+Also added after scoring. The mixtures did not hear every Kyrgyz sound equally often. The table lists each symbol of the Kyrgyz references that has at least twice as many training labels in one mixture. Shares are of all reference characters, including spaces.
+
+| Symbol | Kyrgyz spelling | Turkic labels | Control labels | FLEURS | Common Voice |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ɯ` | ы | 102,646 | 32,242 | 4.15% | 4.62% |
+| `q` | к with back vowels | 38,989 | 4,728 | 3.18% | 3.36% |
+| `y` | ү | 16,683 | 3,731 | 2.51% | 1.99% |
+| `j` | й, and in я ю ё | 61,329 | 19,036 | 1.97% | 2.14% |
+| `ǰ` | ж | 8,169 | 1,765 | 1.66% | 1.50% |
+| `ʁ` | г with back vowels | 14,011 | 3,512 | 1.54% | 1.58% |
+| `č` | ч | 13,109 | 5,338 | 1.12% | 1.39% |
+| `ŋ` | ң | 16,253 | 1,813 | 0.39% | 0.26% |
+| `o` | о | 49,345 | 102,116 | 3.56% | 3.33% |
+| `v` | в | 8,726 | 49,838 | 0.23% | 0.33% |
+| `c` | ц | 2,484 | 15,662 | 0.16% | 0.14% |
+| `χ` | х | 7,313 | 15,383 | 0.12% | 0.06% |
+
+A minimum-edit alignment assigns each error to a reference character that was replaced or dropped, or to an insertion. The last two columns split the CER gap, in points.
+
+| Reference characters | FLEURS share | Missed by Turkic | Missed by control | FLEURS gap | Common Voice gap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Eight symbols, at least 2× more Turkic labels | 16.51% | 40.8% | 86.5% | 7.54 | 6.45 |
+| Comparable support | 66.80% | 16.9% | 28.5% | 7.72 | 5.34 |
+| Four symbols, at least 2× more control labels | 4.07% | 37.8% | 28.9% | −0.36 | −0.99 |
+| Spaces | 12.62% | 13.5% | 42.3% | 3.63 | 2.95 |
+| Insertions | | | | 0.67 | 0.83 |
+
+The eight symbols account for 7.54 of the 19.21 points on FLEURS. With comparable support the Turkic models still miss fewer characters. Alignments are not unique. Breaking ties the other way changes the eight-symbol part to 7.51 and moves up to 1.5 points from the other rows to insertions. The split describes where errors fall. It does not show how a control mixture with equal support would score.
+
+[Aggregates for both sections](results/diagnostics.json) come from `PYTHONPATH=src .venv/bin/python scripts/diagnostics.py`, given the original local stores and saved predictions. The script first verifies all 12 original CER values.
 
 ## Test coverage
 
@@ -80,10 +126,11 @@ The filtered subset contains 73,418 characters. Its gap is 0.025 points higher b
 ## Limitations
 
 - Karakalpak accounts for 44.90% of one pass of Turkic labels. The Turkic mixture contains 14.30% more characters per pass and presented 11.89% more over training. Control presented 1.55% more feature hours. Scheduled exposure includes batches with skipped optimizer updates. The effect of any single donor is unknown.
+- Eight Kyrgyz sounds have at least twice as many training labels in the Turkic mixture and account for 7.54 of the 19.21 points on FLEURS. The comparison therefore mixes language choice with which sounds each mixture contains.
 - Two Turkish train accounts occur in 12 Uzbek dev groups. One Georgian train account occurs in a Turkish dev group across mixtures. Before joining clips, four Turkish and one Uzbek normalized label sequences recur across train and dev. The current reports flag these same-language collisions without altering historical selection. Filtering after training cannot undo any effect on tuning.
 - The augmentation start was selected on Turkic. The learning rate was selected on both mixtures. After an earlier Turkic run stalled at 98.20% donor dev CER, all six models restarted with smaller residual projections. No Kyrgyz scores guided this change.
 - Training started at `9ba3340`. The manifest and scoring amendment at `6b2a7f9` came during training after donor dev results were visible. The digests cannot certify earlier inputs. Predictions are indexed by order without embedded clip IDs. A separate arithmetic audit reproduced all 12 target CERs from saved outputs. It did not independently retrain the models.
 
 ## Reproduction status
 
-The release lock targets the pilot's Python 3.12, PyTorch 2.14.1+cu126 and torchaudio 2.11.0+cu126 stack. Some transitive dependencies differ from the historical environment. The CPU checks cover synthetic training and scoring. They do not establish identical GPU training. Run `python scripts/figures.py --check` to compare the charts and README table with the committed aggregates.
+The release lock has the same package versions as the environment that trained the pilot, including PyTorch 2.14.1+cu126 and torchaudio 2.11.0+cu126. The one exception is setuptools, raised from 78.1.0 to 84.2.1 because of published vulnerabilities. The CPU checks cover synthetic training and scoring. They do not establish identical GPU training. Run `python scripts/figures.py --check` to compare the charts and README table with the committed aggregates.
