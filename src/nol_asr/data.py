@@ -5,7 +5,7 @@ import io
 import json
 import re
 import tarfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -129,11 +129,14 @@ def _clip(rejected, id, speaker, text, seconds, lang):
     try:
         phones = to_phones(text, lang)
     except UnsupportedText:
-        rejected.append(id)
+        rejected['unsupported'] += 1
         return None
     # CTC needs at least one 40 ms frame per symbol. Odd rates are usually bad transcripts.
-    if not 1.0 <= seconds <= 28.0 or not 3 <= len(phones) / seconds <= 24:
-        rejected.append(id)
+    if not 1.0 <= seconds <= 28.0:
+        rejected['duration'] += 1
+        return None
+    if not 3 <= len(phones) / seconds <= 24:
+        rejected['rate'] += 1
         return None
     return Clip(id, speaker, " ".join(text.split()), phones, seconds)
 
@@ -142,7 +145,7 @@ class CommonVoice:
     """Reads a Common Voice archive without unpacking all of it."""
 
     def __init__(self, archive, lang):
-        self.archive, self.lang, self.rejected = Path(archive), lang, []
+        self.archive, self.lang, self.rejected = Path(archive), lang, {}
         self.tables, self.seconds = {}, {}
         with tarfile.open(archive, "r|*") as tar:
             for m in tar:
@@ -156,8 +159,9 @@ class CommonVoice:
                         self.tables[name[:-4]] = rows
 
     def clips(self, table):
+        self.rejected[table] = Counter()
         made = (
-            _clip(self.rejected, r["path"], r["client_id"], r["sentence"], self.seconds.get(r["path"], 0), self.lang)
+            _clip(self.rejected[table], r["path"], r["client_id"], r["sentence"], self.seconds.get(r["path"], 0), self.lang)
             for r in self.tables[table]
         )
         return [c for c in made if c]
@@ -185,7 +189,7 @@ class Karakalpak:
     def __init__(self, files):
         import pyarrow.parquet as pq
 
-        self.rejected, self._where, self._pq = [], {}, pq
+        self.rejected, self._where, self._pq = Counter(), {}, pq
         self.files, self._cache = list(files), (None, None)
         self._clips = []
         for f in self.files:

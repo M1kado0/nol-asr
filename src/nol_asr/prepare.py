@@ -17,7 +17,7 @@ HOURS, DEV_HOURS, SPEAKER_HOURS, JOINED_SECONDS = 20.0, 0.5, 0.5, 16.0
 STORES, HF = Path("data/stores"), Path("data/hf")
 
 
-def _report(name, clips, groups, rejected, pool):
+def _report(name, clips, groups, reasons, source_clips, shared=None):
     hours = Counter()
     for c in clips:
         hours[c.speaker] += c.seconds / 3600
@@ -28,14 +28,26 @@ def _report(name, clips, groups, rejected, pool):
         speakers=len(known) or None, top_speaker_hours=round(max(known.values()), 2) if known else None,
         utterances=len(groups), median_seconds=round(seconds[len(seconds) // 2], 1),
         phones_per_second=round(sum(len(c.phones) for c in clips) / sum(c.seconds for c in clips), 1),
-        readable_pool=pool, rejected=rejected,
+        source_clips=source_clips, readable_pool=source_clips - reasons.total(),
+        rejected=reasons.total(), reasons=reasons,
     )
+    if shared is not None:
+        info['shared_dev_phone_sequences_before_join'] = shared
     print(json.dumps(info), flush=True)
     (STORES / name / "report.json").write_text(json.dumps(info, indent=1))
 
 
+def _shared(train, dev):
+    # Report collisions without changing the frozen selection.
+    return len({c.phones for c in train} & {c.phones for c in dev})
+
+
 def karakalpak():
     files = sorted((HF / "kaa/data").glob("*.parquet"))
+    expected = {'train-00000-of-00008.parquet', 'train-00001-of-00008.parquet',
+                'validation-00000-of-00001.parquet'}
+    if {f.name for f in files} != expected:
+        raise SystemExit('expected only the three pilot shards from scripts/download_public.py')
     dev = Karakalpak([f for f in files if "validation" in f.name])
     train = Karakalpak([f for f in files if "train" in f.name])
     chosen_dev = select_clips(dev.clips(), DEV_HOURS, SPEAKER_HOURS, 0)
@@ -44,13 +56,17 @@ def karakalpak():
     for name, corpus, clips in (("kaa_dev", dev, chosen_dev), ("kaa_train", train, chosen)):
         groups = [[c] for c in corpus.in_file_order(clips)]
         FeatureStore.write(STORES / name, groups, corpus.audio, "kaa")
-        _report(name, clips, groups, len(corpus.rejected), len(corpus.clips()))
+        _report(name, clips, groups, corpus.rejected, len(corpus.clips()) + corpus.rejected.total(),
+                _shared(chosen, chosen_dev) if corpus is train else None)
 
 
 def common_voice(lang):
-    found = sorted(Path("data/raw").glob(f"*-{lang}.tar.gz")) + sorted(Path("data/raw").glob(f"*{lang}*.tar.gz"))
-    if not found:
-        raise SystemExit(f"no Common Voice archive for {lang} in data/raw")
+    if lang not in {'ky', 'tr', 'uz', 'ka', 'hu', 'cy'}:
+        raise SystemExit(f'unknown pilot language: {lang}')
+    found = list(Path('data/raw').glob(f'*-{lang}.tar.gz'))
+    if len(found) != 1:
+        raise SystemExit(f'expected exactly one *-{lang}.tar.gz in data/raw, found {len(found)}')
+    shared = None
     corpus = CommonVoice(found[0], lang)
     if lang == "ky":
         parts = {"ky_cv_test": [[c] for c in corpus.clips("test")]}
@@ -61,11 +77,14 @@ def common_voice(lang):
         speakers, texts = {c.speaker for c in dev}, {c.text for c in dev}
         pool = [c for c in corpus.clips("validated") if c.speaker not in speakers]
         chosen = select_clips(pool, HOURS, SPEAKER_HOURS, 0, banned=texts)
+        shared = _shared(chosen, dev)
         parts = {f"{lang}_dev": join_clips(dev, JOINED_SECONDS, 0), f"{lang}_train": join_clips(chosen, JOINED_SECONDS, 0)}
     audio = corpus.extract([c.id for p in parts.values() for g in p for c in g], f"data/clips/{lang}")
     for name, groups in parts.items():
         FeatureStore.write(STORES / name, groups, audio, lang)
-        _report(name, [c for g in groups for c in g], groups, len(corpus.rejected), len(corpus.tables["validated"]))
+        split = {'train': 'validated', 'dev': 'dev', 'test': 'test'}[name.split('_')[-1]]
+        _report(name, [c for g in groups for c in g], groups, corpus.rejected[split], len(corpus.tables[split]),
+                shared if split == 'validated' else None)
 
 
 def fleurs_kyrgyz():
@@ -81,7 +100,7 @@ def fleurs_kyrgyz():
         sounds = {Path(m.name).name: tar.extractfile(m).read() for m in tar if m.isfile()}
     groups = [[c] for c in clips]
     FeatureStore.write(STORES / "ky_fleurs_test", groups, sounds.__getitem__, "ky")
-    _report("ky_fleurs_test", clips, groups, dropped, len(rows))
+    _report("ky_fleurs_test", clips, groups, Counter(unsupported=dropped), len(rows))
 
 
 if __name__ == "__main__":
