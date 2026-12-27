@@ -2,6 +2,8 @@ import pytest
 
 from nol_asr.alphabet import LANGUAGES, SYMBOLS, UnsupportedText, to_phones
 
+# Expected sounds come from published pronunciations: WikiPron (Wiktionary) for most languages, the phonology
+# pages of Tatar and Bashkir, and the Kabyle language page. The shared table then names the nearest symbol.
 CASES = {
     # The owner, a Kazakh speaker, chose the readings of у, и, щ and the loans on 2026-12-25.
     "kk": {"қыз": "qɯz", "күн": "kyn", "су": "su", "оқу": "oqu", "келу": "kelu", "келуі": "keluwi", "сүю": "syju", "ел": "jel", "емес": "jemes", "әуе": "æwe", "жиен": "ʒijen", "уақыт": "waqɯt", "ауыл": "awɯl",
@@ -13,22 +15,33 @@ CASES = {
             "ushın": "uʃɯn", "ǵárezsiz": "ʁærezsiz", "til": "til"},
     "ky": {"кыз": "qɯz", "күн": "kyn", "китеп": "kitep", "тоо": "to", "жок": "ǰoq", "агай": "aʁaj",
            "ел": "jel", "келди": "keldi", "өлкө": "ølkø"},
-    "tt": {"кыз": "qɯz", "күл": "kyl", "вакыт": "waqɯt", "авыл": "awɯl", "тау": "taw", "җир": "ǰir",
-           "дөнья": "dønjæ", "чәй": "čæj", "мәктәп": "mæktæp", "егет": "jeɡet", "су": "su"},
-    "ba": {"ҡыҙ": "qɯð", "ваҡыт": "waqɯt", "һыу": "hɯw", "ауыл": "awɯl", "йыл": "jɯl", "аҫ": "aθ", "һауа": "hawa"},
+    "tt": {"кыз": "qɯz", "күл": "kyl", "вакыт": "waqɯt", "авыл": "awɯl", "тау": "taw", "җир": "ʒir",
+           "дөнья": "dønjæ", "чәй": "ʃæj", "мәктәп": "mæktæp", "егет": "jeɡet", "су": "su", "кеше": "keʃe", "балаларга": "balalarʁa",
+           "унбер": "umber", "менгеч": "meŋɡeʃ"},
+    "ba": {"ҡыҙ": "qɯð", "ваҡыт": "waqɯt", "һыу": "hɯw", "ауыл": "awɯl", "йыл": "jɯl", "аҫ": "aθ", "һауа": "hawa",
+           "эт": "it", "ете": "jiti", "тимер": "timir", "ҡош": "quʃ", "тоҙ": "tuð", "һүҙ": "hyð", "көл": "køl", "янғын": "jaŋʁɯn",
+           "сөнки": "søŋki"},
     "uz": {"qiz": "qɯz", "yo'q": "joq", "yoʻq": "joq", "bola": "balæ", "choy": "čaj", "og‘iz": "aʁɯz",
-           "yangi": "jæŋi", "suv": "suw", "kitob": "kitab"},
+           "yangi": "jæŋi", "suv": "suw", "kitob": "kitab", "toʻngʻiz": "toŋʁɯz"},
     "ug": {"قىز": "qɯz", "ئىككى": "iki", "كىتاب": "kitab", "يول": "jol", "كۈن": "kyn", "ئۆي": "øj", "ياڭى": "jaŋi"},
     "tr": {"kız": "kɯz", "IŞIK": "ɯʃɯk", "İki": "iki", "ağaç": "ač", "çocuk": "čoǰuk", "gün": "ɡyn", "yok": "jok"},
-    "ka": {"წყალი": "cqali", "ხე": "χe", "ღამე": "ʁame", "ჯარი": "ǰari", "ძმა": "dzma"},
-    "hu": {"szép": "sep", "magyar": "madjar", "hosszú": "hosu", "üzsi": "yʒi", "könyv": "kønjv", "csak": "čak", "király": "kiraj"},
-    "de": {"schön": "ʃøn", "Straße": "ʃtrase", "Zeit": "cajt", "Buch": "buχ", "Tag": "tak", "über": "yber",
-           "deutsch": "dojč", "gehen": "ɡen", "Haus": "haws", "sagen": "zaɡen"},
-    "es": {"queso": "keso", "gente": "χente", "guerra": "ɡera", "niño": "ninjo", "calle": "kaje", "hacer": "aser",
-           "vergüenza": "berɡwensa", "chico": "čiko", "y": "i"},
-    "sw": {"ng'ombe": "ŋombe", "ngoma": "ŋɡoma", "chakula": "čakula", "ghali": "ʁali", "nyumba": "njumba", "jambo": "ǰambo"},
+    "ka": {"წყალი": "cqali", "ხე": "χe", "ღამე": "ʁame", "ჯარი": "ǰari", "ძმა": "dzma", "მხოლოდ": "mχolot", "ანგელოზი": "aŋɡelozi",
+           "ავტორი": "aftori", "ხვალ": "χval"},
+    "hu": {"szép": "sep", "magyar": "madjar", "hosszú": "hosu", "üzsi": "yʒi", "könyv": "kønjv", "csak": "čak", "király": "kiraj",
+           "munka": "muŋka", "angol": "aŋɡol", "dobtam": "doptam", "képzés": "kebzeʃ", "teljes": "tejeʃ",
+           "különb": "kylømb", "egyszer": "etjser"},
+    "de": {"schön": "ʃøn", "Straße": "ʃtʁasɯ", "Zeit": "cajt", "Buch": "buχ", "Tag": "tak", "über": "yba",
+           "deutsch": "dojč", "gehen": "ɡeɯn", "Haus": "haws", "sagen": "zaɡɯn", "rot": "ʁot", "bitte": "bitɯ",
+           "wir": "via", "Kinder": "kinda", "arbeiten": "aʁbajtɯn", "andere": "andɯʁɯ", "gesagt": "ɡɯzakt",
+           "bekommen": "bɯkomɯn", "gestern": "ɡestan", "Nation": "nacjon", "dreißig": "dʁajsiχ"},
+    "et": {"õhtu": "ɯhtu", "jää": "jæ", "päev": "pæev", "pank": "paŋk", "sõna": "sɯna", "mõis": "mɯjs", "öö": "ø",
+           "laud": "lawd", "tüdruk": "tydruk", "šokk": "ʃok"},
+    "pl": {"książka": "kʃowʃka", "przy": "pʃɯ", "chleb": "χlep", "świat": "ʃfjat", "ręka": "reŋka", "ząb": "zomp",
+           "niebo": "njebo", "cisza": "čiʃa", "żona": "ʒona", "dziecko": "ǰecko", "syn": "sɯn", "pięć": "pjenjč",
+           "auto": "awto", "także": "taɡʒe", "prośba": "proʒba", "był": "bɯw"},
+    "kab": {"Taqbaylit": "θaqbæjliθ", "aẓru": "azru", "tamurt": "θæmurθ", "yelli": "jɯli", "akal": "æχæl"},
     "cy": {"dydd": "dið", "llan": "lan", "chwech": "χweχ", "fawr": "vawr", "ffordd": "forð", "yn": "ɯn", "cwm": "kum"},
-    "ta": {"அம்மா": "ama", "தமிழ்": "tamir", "பாட்டு": "patu", "மகன்": "maɡan", "பஞ்சு": "panǰu", "வீடு": "vidu"},
+    "ta": {"அம்மா": "ama", "தமிழ்": "tamir", "பாட்டு": "patɯ", "மகன்": "maɡan", "வீடு": "vidɯ", "ஆறு": "arɯ", "மூன்று": "mundrɯ"},
 }
 
 
@@ -39,6 +52,13 @@ def test_known_words(lang, word, want):
 
 def test_every_language_is_tested():
     assert set(CASES) == set(LANGUAGES)
+
+
+def test_one_sound_has_one_symbol_in_every_language():
+    # The schwa-like vowel, the uvular fricative and the velar nasal used to depend on the letter.
+    assert [to_phones(w, lang)[-1] for lang, w in (("de", "bitte"), ("ta", "ஆறு"), ("tr", "kapı"))] == ["ɯ"] * 3
+    assert [to_phones(w, lang)[0] for lang, w in (("de", "rot"), ("ka", "ღამე"), ("kab", "ɣer"), ("uz", "g'isht"))] == ["ʁ"] * 4
+    assert all("ŋk" in to_phones(w, lang) for lang, w in (("de", "Bank"), ("et", "pank"), ("pl", "bank"), ("ka", "ბანკი"), ("tr", "banka")))
 
 
 def test_punctuation_and_spaces_are_dropped():

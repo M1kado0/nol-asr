@@ -56,6 +56,8 @@ CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 .venv/bin/python -m pytest -q
 
 These CPU checks need no corpora. The lock targets Linux x86-64 and CUDA 12.6 wheels. A fresh virtual environment passed local tests. Full training from a clean clone has not been replicated.
 
+To repeat the pilot, check out the tag `v0.1` first. The spelling rules on `main` have changed since then and give different training labels.
+
 For a new training run, use a compatible NVIDIA driver. Download Common Voice Scripted Speech 28.0 for `ky`, `tr`, `uz`, `ka`, `hu` and `cy` from [Mozilla Data Collective](https://mozilladatacollective.com). This needs an account there and acceptance of its terms. Put exactly one archive per language in `data/raw/`. Our files arrived as `<number>-cv-corpus-28.0-2026-12-04-<language>.tar.gz`. If yours have other names, rename them to end in `-<language>.tar.gz`, for example `cv28-ky.tar.gz`. Keep the tracked `start.json` and `pilot.json` to skip tuning.
 
 ```sh
