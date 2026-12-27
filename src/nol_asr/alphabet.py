@@ -21,7 +21,7 @@ SYMBOLS = frozenset(VOWELS + CONSONANTS)
 NEAREST = str.maketrans({
     # The back unrounded vowel of Kazakh, Turkish and Kyrgyz is schwa-like (McCollum and Chen 2021).
     "ə": "ɯ", "ɤ": "ɯ", "ɨ": "ɯ",
-    "ɪ": "i", "ʊ": "u", "ɐ": "a",
+    "ɪ": "i", "ʊ": "u", "ɐ": "a", "ʋ": "v",
     "ç": "χ", "ʝ": "j", "ɲ": "nj", "ɕ": "ʃ", "ʑ": "ʒ", "ʐ": "ʒ",
 })
 
@@ -105,7 +105,9 @@ def _cyrillic(table, glide_u="", split_iu=False, uvular=False, iotated_e=False, 
                 out.append("jæ" if front_ya and _front(word, i) else "ja")
             elif uvular and c in "кг":
                 near = after if after and after in _CYR_VOWELS else before
-                if near and near in _CYR_VOWELS:
+                if table is _TT and after == "ъ":
+                    back = True
+                elif near and near in _CYR_VOWELS:
                     back = near in _CYR_BACK + "я"
                 else:
                     back = not _front(word, i)
@@ -131,7 +133,7 @@ _TR = _table(
 )
 _UZ = _table(
     "a=æ b=b ch=č d=d e=e f=f g=ɡ g'=ʁ h=h i=i j=ǰ k=k l=l m=m n=n ng=ŋ ng'=nʁ o=a o'=o p=p q=q r=r "
-    "s=s sh=ʃ t=t u=u v=w x=χ y=j z=z '="
+    "s=s sh=ʃ t=t u=u v=ʋ x=χ y=j z=z '="
 )
 _UG = _table(
     "ئ= ا=a ە=æ ې=e ى=i و=o ۇ=u ۆ=ø ۈ=y ب=b پ=p ت=t ج=ǰ چ=č خ=χ د=d ر=r ز=z ژ=ʒ س=s ش=ʃ "
@@ -161,7 +163,10 @@ def _uzbek(word):
 
 
 def _uyghur(word):
-    return re.sub(r"(?<=[qʁχ])i|i(?=[qʁχ])", "ɯ", _greedy(word, _UG))
+    sounds = _greedy(word, _UG)
+    if len(word) > 1:
+        sounds = _devoice_final_stop(sounds)
+    return re.sub(r"(?<=[qʁχ])i|i(?=[qʁχ])", "ɯ", sounds)
 
 
 # --- Control languages -----------------------------------------------------
@@ -170,13 +175,14 @@ _KA = _table(
     "ა=a ბ=b გ=ɡ დ=d ე=e ვ=v ზ=z თ=t ი=i კ=k ლ=l მ=m ნ=n ო=o პ=p ჟ=ʒ რ=r ს=s ტ=t უ=u ფ=p "
     "ქ=k ღ=ʁ ყ=q შ=ʃ ჩ=č ც=c ძ=dz წ=c ჭ=č ხ=χ ჯ=ǰ ჰ=h"
 )
+# Palatal stops [c ɟ] project to k and ɡ as in Turkish. Project c denotes [ts].
 _HU = _table(
-    "a=a á=a b=b c=c cs=č ccs=č d=d dz=dz dzs=ǰ e=e é=e f=f g=ɡ gy=dj ggy=dj h=h ch=h i=i í=i "
+    "a=a á=a b=b c=c cs=č ccs=č d=d dz=dz dzs=ǰ e=e é=e f=f g=ɡ gy=ɡ ggy=ɡ ndj=ɲɡ h=h ch=h i=i í=i "
     "j=j k=k l=l lj=j ly=j lly=j m=m n=n ny=ɲ nny=ɲ o=o ó=o ö=ø ő=ø p=p qu=kv r=r s=ʃ sz=s ssz=s "
-    "t=t ty=tj tty=tj u=u ú=u ü=y ű=y v=v w=v x=ks y=i z=z zs=ʒ zzs=ʒ"
+    "t=t ty=k tty=k tsz=c u=u ú=u ü=y ű=y v=v w=v x=ks y=i z=z zs=ʒ zzs=ʒ"
 )
 _ET = _table(
-    "a=a b=b d=d e=e f=f g=ɡ h=h i=i j=j k=k l=l m=m n=n o=o p=p r=r s=s š=ʃ z=z ž=ʒ t=t u=u v=v "
+    "a=a b=p d=t e=e f=f g=k h=h i=i j=j k=k l=l m=m n=n o=o p=p r=r s=s š=ʃ z=z ž=ʒ t=t u=u v=v "
     "õ=ɤ ä=æ ö=ø ü=y"
 )
 _PL = _table(
@@ -223,14 +229,18 @@ def _voicing(word, final=False):
         elif after and after in "bdɡzʒʑǰ" and c in "ptksʃɕč":
             c = _VOICED[_VOICELESS.index(c)]
         out.append(c)
-        after = after if c == "j" else c  # the j of gy and ty belongs to the stop: egyszer
+        after = c
     return "".join(reversed(out))
+
+
+def _devoice_final_stop(sounds):
+    return re.sub("[bdɡ]$", lambda m: _VOICELESS[_VOICED.index(m[0])], sounds)
 
 
 def _georgian(word):
     # v is voiceless before a voiceless consonant. The stops b, d and ɡ are voiceless at the end of a word.
     sounds = re.sub("v(?=[ptkqsʃcčχh])", "f", _greedy(word, _KA))
-    return re.sub("[bdɡ]$", lambda m: _VOICELESS[_VOICED.index(m[0])], sounds)
+    return _devoice_final_stop(sounds)
 
 
 def _hungarian(word):
@@ -250,14 +260,19 @@ def _polish(word):
     word = re.sub("ą(?=[lł])", "o", re.sub("ę(?=[lł]|$)", "e", word))
     for nasal, before in ("m", "[pb]"), ("ń", "ć|ci|dź|dzi"), ("n", "[tdkg]|c(?!h)"):
         word = re.sub(f"ą(?={before})", "o" + nasal, re.sub(f"ę(?={before})", "e" + nasal, word))
-    sounds = re.sub("(?<=[ae])u", "w", _greedy(word, _PL))
+    sounds = re.sub("(?<!^na)(?<=[ae])u", "w", _greedy(word, _PL))
     sounds = re.sub("(?<=[ptksʃɕčcχf])[vʐ]", lambda m: {"v": "f", "ʐ": "ʃ"}[m[0]], sounds)
     return _voicing(sounds, final=any(c in VOWELS + "ɨ" for c in sounds))  # w and z lean on the next word
 
 
 def _kabyle(word):
+    if word == "yettawi":
+        word = "yeţawi"
+    stop_g = word in {"ngeb", "ngeḥ", "ngeẓwer", "angaẓ", "ngedwi", "nages", "ngedwal"}
     # Single d, t, g and k are fricatives except after the listed consonants. Doubled ones are stops.
     for stop, sound, after in ("d", "ð", "ln"), ("t", "θ", "lmn"), ("g", "ʝ", "bjrzɛ"), ("k", "ç", "fbslrnḥcɛ"):
+        if stop == "g" and stop_g:
+            continue
         word = re.sub(f"(?<![{after}{stop}]){stop}(?!{stop})", sound, word)
     # a is fronted, except next to emphatic and uvular consonants.
     return _greedy(re.sub("(?<![ḍṭṣẓṛqɣγx])a(?![ḍṭṣẓṛqɣγx])", "æ", word), _KAB)
@@ -320,7 +335,7 @@ def _german(word):
 
 
 _TA_CONS = _table(
-    "க=k ங=ŋ ச=č ஞ=ɲ ட=t ண=n த=t ந=n ப=p ம=m ய=j ர=r ல=l வ=v ழ=r ள=l ற=r ன=n ஶ=ʃ ஜ=ǰ ஷ=ʃ ஸ=s ஹ=h"
+    "க=k ங=ŋ ச=č ஞ=ɲ ட=t ண=n த=t ந=n ப=p ம=m ய=j ர=r ல=l வ=ʋ ழ=r ள=l ற=r ன=n ஶ=ʃ ஜ=ǰ ஷ=ʃ ஸ=s ஹ=h"
 )
 _TA_VOWELS = _table("அ=a ஆ=a இ=i ஈ=i உ=u ஊ=u எ=e ஏ=e ஐ=aj ஒ=o ஓ=o ஔ=aw")
 _TA_SIGNS = _table("ா=a ி=i ீ=i ு=u ூ=u ெ=e ே=e ை=aj ொ=o ோ=o ௌ=aw")
@@ -389,11 +404,11 @@ _APOSTROPHE_LANGUAGES = {"uz", "cy"}
 
 def _nasals(word, lang):
     """n takes the place of the stop after it, where published descriptions say so."""
-    if lang in {"kk", "ta", "cy"}:  # Tamil writes ŋ itself. For Kazakh, ask a speaker first.
+    if lang in {"ta", "cy"}:  # Tamil writes ŋ itself. Welsh retains the pilot rules.
         return word
-    if lang in {"tt", "hu"}:
+    if lang in {"kk", "tt", "hu"}:
         word = re.sub("n(?=[pb])", "m", word)
-    turkic_uvulars = "qʁ" if lang in {"kaa", "ky", "tt", "ba", "uz", "ug"} else ""
+    turkic_uvulars = "qʁ" if lang in {"kk", "kaa", "ky", "tt", "ba", "uz", "ug"} else ""
     return re.sub(f"n(?=[kɡ{turkic_uvulars}])", "ŋ", word)
 
 

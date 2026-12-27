@@ -91,6 +91,12 @@ The eight symbols account for 7.54 of the 19.21 points on FLEURS. With comparabl
 
 [Aggregates for both sections](results/diagnostics.json) come from `PYTHONPATH=src .venv/bin/python scripts/diagnostics.py`, given the original local stores and saved predictions. The script first verifies all 12 original CER values.
 
+### Post-hoc check on donor speech
+
+The pilot's Welsh rule writes the glide in words like `iaith` as `i`. Hungarian supplied all the control mixture's `j` labels. On Kyrgyz FLEURS the control models wrote `i` for 29% of reference `j` symbols and dropped 31%. Errors on `j` account for 1.48 of the 19.21 points under the same alignment rule.
+
+On their own development speech the control models missed 5% of Hungarian `j`, 5% of Georgian `q` and 11% of Welsh `ɯ`. On Kyrgyz FLEURS they missed 97 to 99% of the same symbols. Recognition of these labels transferred poorly to Kyrgyz.
+
 ## Test coverage
 
 - FLEURS retained 750/977 clips, 263/350 sentences and 92,935 reference characters. The 227 excluded clips averaged 14.47 seconds versus 11.20 for retained clips. Of those excluded, 184 contained digits and 67 contained Latin letters. These categories overlap. Performance on excluded clips is unknown.
