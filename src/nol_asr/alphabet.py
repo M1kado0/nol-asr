@@ -141,12 +141,6 @@ _UG = _table(
 )
 
 
-def _karakalpak(word):
-    # Final uw is the same sound as Kazakh and Tatar у: suw, су.
-    word = re.sub("(?<=[uú])w(?![aáeıioóuú])", "", word)
-    return _greedy(word, _KAA)
-
-
 def _latin(table):
     return lambda word: _greedy(word, table)
 
@@ -190,7 +184,7 @@ _PL = _table(
     "ł=w m=m n=n ni=ɲ ń=ɲ o=o ó=u p=p r=r rz=ʐ s=s si=ɕ sz=ʃ ś=ɕ t=t u=u w=v y=ɨ z=z zi=ʑ ź=ʑ ż=ʒ"
 )
 _KAB = _table(
-    "a=a æ=æ b=b c=ʃ č=č d=d ð=ð ḍ=ð e=ə f=f g=ɡ ʝ=ʝ ǧ=ǰ ğ=ǰ ɣ=ʁ γ=ʁ h=h ḥ=h i=i j=ʒ k=k ç=ç l=l m=m n=n "
+    "a=a æ=a b=b c=ʃ č=č d=d ð=ð ḍ=ð e=ə f=f g=ɡ ʝ=ʝ ǧ=ǰ ğ=ǰ ɣ=ʁ γ=ʁ h=h ḥ=h i=i j=ʒ k=k ç=ç l=l m=m n=n "
     "o=o p=p q=q r=r ṛ=r s=s ṣ=s t=t θ=θ ṭ=t ţ=c u=u v=v w=w x=χ y=j z=z ẓ=z ɛ= ε= ԑ="
 )
 _CY = _table(
@@ -274,8 +268,7 @@ def _kabyle(word):
         if stop == "g" and stop_g:
             continue
         word = re.sub(f"(?<![{after}{stop}]){stop}(?!{stop})", sound, word)
-    # a is fronted, except next to emphatic and uvular consonants.
-    return _greedy(re.sub("(?<![ḍṭṣẓṛqɣγx])a(?![ḍṭṣẓṛqɣγx])", "æ", word), _KAB)
+    return _greedy(word, _KAB)
 
 
 def _welsh(word):
@@ -383,7 +376,7 @@ def _tamil(word):
 
 LANGUAGES = {
     "kk": _cyrillic(_KK, glide_u="у", split_iu=True, iotated_e=True),
-    "kaa": _karakalpak,
+    "kaa": _latin(_KAA),
     "ky": _cyrillic(_KY, uvular=True, iotated_e=True),
     "tt": _cyrillic(_TT, glide_u="уү", uvular=True, iotated_e=True, front_ya=True),
     "ba": _cyrillic(_BA, glide_u="уү", iotated_e=True, front_ya=True),
